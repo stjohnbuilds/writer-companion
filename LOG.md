@@ -35,3 +35,6 @@ Recorded project and series selection per conversation and optional book. Config
 ## 13 December 2026 — Key storage 0.1.6
 
 Model opens a secure dialog bound to the activity. Only KeyVault handles an app-private, non-backed-up file protected by Android Keystore AES-GCM. Save reads back before reporting local success. Existing release signing and offline permission checks retained. Tested synthetic entry and saved status across process restart, invalid replacement, cancellation, confirmed removal and upgrade with a draft on the emulator. Inspected normal and narrow main screen, secure form via accessibility bounds. Real credential, physical keyboard and live requests not tested. See TODO for references.
+
+Synthetic replacement confirmed locally and in short-window accessibility state. Draft intact on returning to passport dimensions. The OpenRouter catalogue listed Qwen4 35B A3B, Kimi K3 and Claude. Preset only specifies Qwen. Quick model selection is planned separately. Price markers refer to billing, since local models also process tokens.
+Private latest release v0.1.6 verified against signed APK, 186456589 bytes, SHA256 1de4e074322e724731225bc42aed51237957ce40a813449e4b401c565c5c7144. Physical phone check pending.
