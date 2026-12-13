@@ -42,3 +42,9 @@ Private latest release v0.1.6 verified against signed APK, 186456589 bytes, SHA2
 ## 13 December 2026 — 0.1.7 direct updates
 
 Rule is: no browser handoff on update checks. New app checks a public release only on request and verifies a fixed package, SHA-256, version and installed signing certificate before Android handles consent. Earlier distribution files withdrawn. Map source paths during native compilation and reject local path markers in release archives. Emulated install over 0.1.6, microphone start and pause and failed lookup before release. No device-level consent verified yet. Preserve app signing identity and keep unpublished keys outside the tree.
+
+Public latest v0.1.7 verified by signed-out metadata and download response. Writer-Companion.apk is 186489977 bytes, SHA256 5f6d08698ec1e972d484142b92d487da1d57fc5adfab54e75038d284046cbb63. Matched local Drive installer. Remote Drive sync unverified. The original browser-based version needs one manual upgrade.
+
+Rule is: when changing networks, keep the same verified local service and preserve unsent text. Recorded LAN and tailnet failover checks in TODO. No automatic resend or cloud fallback. No network switching implemented in this release.
+
+Android emulator with the new updater built at version code 6 fetched public 0.1.7 in-app, displayed progress, reached Android source permission, returned to Update, installed and reopened with the test draft intact. Updates then reported current. This simulation exercises the new updater, which was absent in the original 0.1.6. Physical device installation and recovery from denied permission remain unverified.

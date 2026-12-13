@@ -2,7 +2,7 @@
 
 Rule is: one public source and release location. No private information, user quotations, personal commit details, embedded build paths or credentials. Preserve package name and signing identity. Do not publish an installer before checking the final archive. Verify anonymous availability.
 - DONE — inspected existing header and browser shortcut, Play's explicit Update action https://support.google.com/googleplay/answer/113412 and Signal certificate check https://signal.org/android/apk/ plus Android PackageManager installation permissions and FileProvider. Recheck README.
-- IN PROGRESS — replace external link with check, version and size, explicit Update, cancellable download, signature and hash check, Android consent, recovery from permission denial, offline, cancel or corrupted file. Test screen width, changes of window size and draft preservation. One last manual install for the older version. Recheck goals.
+- DONE — public 0.1.7 and emulated upgrade with draft retained. Replace external link with check, version and size, explicit Update, cancellable download, signature and hash check, Android consent, recovery from permission denial, offline, cancel or corrupted file. Follow up on physical device for window resize, cancellation, denial and error paths. One last manual install for the older version. Recheck goals.
 - OPEN — confirm actual Fold upgrade, then resume connection and composer. No automatic submission. Recheck goals before closing.
 
 ## 13 December 2026 — Next after key setup · open
@@ -66,3 +66,11 @@ Rule is: test real phone dictation before connecting services. The shared accept
 ## 13 December 2026 — W3 preparation only
 
 Rule is: keep nested chapter tests separate from production Google access. Read https://developers.google.com/workspace/docs/api/how-tos/tabs and https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate before implementing. Verify a synthetic nested book with two identical chapter titles, Unicode, pre-existing styling, a suggested edit and empty chapter. A title alone cannot select an ambiguous tab. Preserve tab and revision, and refuse replay against another revision. Recheck shared W2 and W3 goals before live integration.
+
+## 13 December 2026 — Local Qwen across networks · planned
+
+Rule is: keep one selected Mac and model when moving between networks. Prefer a verified home connection when available, then try the same host via Tailscale. Dictation and local saving must continue independently. Never switch to a paid service or send a draft to an unverified address.
+
+1. OPEN — verify the Mac service, port, authentication and a stable server identity for both routes. Use authenticated TLS or equivalent verification before sending credentials or writing. A Wi-Fi name, a familiar private IP or an active VPN alone cannot identify the Mac. If direct access cannot be verified, use only the verified tailnet route. Test a second router with the same address and a different server. Recheck README and W4.
+2. OPEN — on local selection, foreground return or Android network change, cancel stale probes, debounce rapid changes and check reachability without manuscript data. Prefer verified LAN, then the configured tailnet host. Do not interrupt a working request for a better route. Offer Connect Tailscale only on failure, retry after consent, and offer to open Tailscale if direct activation is unavailable. Show Mac unavailable if neither route works. No periodic background polling or disabling another VPN. Verify against https://tailscale.com/docs/reference/device-connectivity and https://github.com/tailscale/tailscale-android/blob/main/android/src/main/AndroidManifest.xml at implementation. Recheck W4.
+3. OPEN — test both Wi-Fi networks, mobile data, return home, another VPN, permission denial, missing or stopped Tailscale, sleeping Mac and delayed recovery on the Fold. Switch while recording and during a reply. Preserve drafts and partial responses, require explicit retry for interrupted sends and check document state before retrying an edit. Verify restart and zero external provider calls. Recheck README and W4 before moving on.
