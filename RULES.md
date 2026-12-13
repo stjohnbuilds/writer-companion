@@ -23,3 +23,11 @@ Rule is: the installed Android companion works beside Docs. Save editable drafts
 Rule is: the author alone supplies prose. Keep scratch that in speech until the interpretation stage. No speech cutoff on pauses or automatic send.
 Rule is: preserve application ID, signing identity and monotonic version code. Never put keys, private text, tokens or model binaries in Git.
 Rule is: recheck the open Writer Manager roadmap in Author Dashboard before each step. Work on one stage at a time and confirm before closure.
+
+## Architecture and change control
+
+Rule is: consult README's ownership tree and the active TODO step before opening code. Change one behaviour at a time. Trace input, state owner, service, durable data, error, restart and recovery. Record reproduction or the specific missing evidence and decide user-visible checks first.
+Rule is: change or replace the existing owner in place. Remove superseded routes, dependencies, flags and callers in the same change. No parallel editor, recording, save, permission, selection, search or retry path. A fallback requires a real distinct failure, a shared contract, a removal condition and tests. No speculative module scaffolding.
+Rule is: keep the Android app in Kotlin with Compose, platform lifecycle and private SQLite. Native speech dependencies stay behind the speech boundary. Add a dependency only for a measured need after checking provenance, permission impact, licence, size and update route. Never fork a model or framework for a cosmetic change.
+Rule is: sign and verify a candidate over the last delivered version. Test normal, narrow and short windows, permission denial, pending edits, worker failure, resume and data recovery with synthetic fixtures. Check release size, native libraries, permissions and stale code before publication. Stop on a regression. State physical-device unknowns explicitly.
+Rule is: the lead controls interfaces, review, integrations and release. Give a lower-cost worker only the relevant section, test, file ownership and exit conditions. No concurrent edits to one owner. Keep research, test transcripts, secrets and book files outside source control.

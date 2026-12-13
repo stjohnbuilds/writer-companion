@@ -1,5 +1,7 @@
 package books.companion
 
+import books.companion.speech.*
+
 import org.junit.Test
 import org.junit.Assert.assertEquals
 

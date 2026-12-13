@@ -12,8 +12,8 @@ android {
         applicationId 'com.stjohnbuilds.writercompanion'
         minSdk 29
         targetSdk 36
-        versionCode = providers.gradleProperty('buildNumber').getOrElse('3').toInteger()
-        versionName = '0.1.' + providers.gradleProperty('buildNumber').getOrElse('3')
+        versionCode = providers.gradleProperty('buildNumber').getOrElse('4').toInteger()
+        versionName = '0.1.' + providers.gradleProperty('buildNumber').getOrElse('4')
         ndk { abiFilters 'arm64-v8a' }
     }
     signingConfigs {
@@ -47,8 +47,6 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.activity:activity-compose:1.11.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4'
-    implementation('ai.moonshine:moonshine-voice:0.1.6') {
-        exclude group: 'androidx.work', module: 'work-runtime'
-    }
+    implementation files('libs/speech.aar')
     testImplementation 'junit:junit:4.13.2'
 }

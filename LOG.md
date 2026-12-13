@@ -1,5 +1,11 @@
 # Development history
 
+## 13 December 2026 — 0.1.4 dictation recovery
+
+Rule is: fix failures inside their owner. Isolate native speech from the editor and keep one save and transcription route. See README ownership tree and RULES. Prior Fold failure immediately after Pause appeared was not reproducible on the emulator. No phone log available. Inspected Android Messenger lifecycle https://developer.android.com/develop/background-work/services/bound-services and native crash reports https://github.com/microsoft/onnxruntime/issues/27282 and https://github.com/microsoft/onnxruntime/issues/27884 . Rebuilt the native binding against runtime 1.25.1 to replace 1.23.2. Bundled notices. Preparation and finishing have watchdogs. Silence has no timer.
+
+Emulator observed signed upgrade with draft retained, normal, narrow and short windows, pause, resume and cold reopen. Debug permission refusal left typing available. Terminating only the debug speech worker retained the editor process and text, reported interruption and allowed manual restart. Separate synthetic PCM transcription ran twice and misheard a correction as past tense. No live microphone accuracy evidence. Three JVM cases ran, lint reported nine warnings and no errors. Release 186423821 bytes, no Internet permission, SHA256 a86d19c2444ce81a072d4dbb55bb61d1d66ca0efd918dc2d3c5c26bec2623e71. No off-device draft restoration. Physical phone trial outstanding.
+
 ## 13 December 2026 — Offline Android trial 0.1.3
 
 Rule is: an installed companion adapts to the actual available area on ordinary and folding Android phones. Local typing and speech must work without credentials. Google Docs remains separate.

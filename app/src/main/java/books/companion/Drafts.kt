@@ -1,49 +1,21 @@
 package books.companion
 
 import android.app.Application
-import android.content.ContentValues
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
+import books.companion.speech.SpeechSession
+import books.companion.speech.appendSpeech
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.util.UUID
 import java.util.concurrent.Executors
-
-internal data class Draft(val id: String = UUID.randomUUID().toString(), val text: String = "",
-                          val time: Long = System.currentTimeMillis())
-
-private class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db", null, 1) {
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE drafts(id TEXT PRIMARY KEY, body TEXT NOT NULL, changed INTEGER NOT NULL)")
-    }
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) = error("Unsupported notebook version")
-    fun load(): List<Draft> = readableDatabase.rawQuery(
-        "SELECT id,body,changed FROM drafts ORDER BY changed DESC", null
-    ).use { cursor ->
-        buildList { while(cursor.moveToNext()) add(Draft(cursor.getString(0), cursor.getString(1), cursor.getLong(2))) }
-    }
-    fun write(draft: Draft) {
-        val data = ContentValues().apply {
-            put("id", draft.id)
-            put("body", draft.text)
-            put("changed", draft.time)
-        }
-        writableDatabase.replaceOrThrow("drafts", null, data)
-    }
-    fun delete(id: String) { writableDatabase.delete("drafts", "id=?", arrayOf(id)) }
-}
 
 internal enum class Phase { Idle, Preparing, Listening, Finishing }
 
 internal class Writer(app: Application) : AndroidViewModel(app) {
     private val db = Notebook(app)
     private val disk = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-    private val engine: SpeechEngine = LocalEnglish(app)
-    private var recordingJob: Job? = null
-    private val wantsMic = java.util.concurrent.atomic.AtomicBoolean()
+    private var session: SpeechSession? = null
     private var revision = 0L
     private val pending = mutableMapOf<String,Draft>()
     var drafts by mutableStateOf(listOf<Draft>()); private set
@@ -110,9 +82,9 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
         }
     }
     fun pause() {
-        if (!busy) return
-        wantsMic.set(false)
+        if (!busy || phase == Phase.Finishing) return
         phase = Phase.Finishing
+        session?.pause()
     }
     fun record() {
         if (!loaded || busy || failed) return
@@ -120,50 +92,27 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
         beforeSpeech = null
         message = null
         phase = Phase.Preparing
-        wantsMic.set(true)
-        recordingJob = viewModelScope.launch {
-            try {
-                withContext(Dispatchers.Default) {
-                    engine.prepare()
-                    if (!wantsMic.get()) return@withContext
-                    engine.begin { words ->
-                        viewModelScope.launch(Dispatchers.Main.immediate) {
-                            val next = appendSpeech(original, words)
-                            if (active.text != next) {
-                                beforeSpeech = original
-                                edit(next, false)
-                            }
-                        }
-                    }
-                    try {
-                        capture(engine, wantsMic::get, {
-                            viewModelScope.launch {
-                                if (wantsMic.get()) {
-                                    listeningSince = android.os.SystemClock.elapsedRealtime()
-                                    phase = Phase.Listening
-                                }
-                            }
-                        }, { meter.value = it })
-                    } finally { engine.finish() }
-                }
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { message = "Recording interrupted. Check the last words and microphone access." }
-            catch (_: LinkageError) { message = "Speech is unavailable on this device. You can still type." }
-            finally {
-                wantsMic.set(false)
-                meter.value = 0f
-                phase = Phase.Idle
+        val nextSession = SpeechSession(getApplication(), onReady = {
+            listeningSince = android.os.SystemClock.elapsedRealtime()
+            phase = Phase.Listening
+        }, onLevel = { meter.value = it }, onWords = { words ->
+            val next = appendSpeech(original, words)
+            if (active.text != next) {
+                beforeSpeech = original
+                edit(next, false)
             }
-        }
+        }, onEnd = { error ->
+            session = null
+            message = error
+            meter.value = 0f
+            phase = Phase.Idle
+        })
+        session = nextSession
+        nextSession.start()
     }
     override fun onCleared() {
-        wantsMic.set(false)
-        val last = recordingJob
-        disk.executor.execute {
-            runBlocking { last?.join() }
-            engine.release()
-            db.close()
-        }
+        session?.close()
+        disk.executor.execute { db.close() }
         disk.close()
     }
 }

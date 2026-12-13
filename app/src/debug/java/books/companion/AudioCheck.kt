@@ -1,5 +1,7 @@
 package books.companion
 
+import books.companion.speech.*
+
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 

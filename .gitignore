@@ -14,3 +14,6 @@ local.properties
 .DS_Store
 app/src/main/assets/english/
 app/src/debug/assets/check.pcm
+
+.native-build/
+app/libs/

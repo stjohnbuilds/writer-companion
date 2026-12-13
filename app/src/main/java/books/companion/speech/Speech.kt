@@ -1,4 +1,4 @@
-package books.companion
+package books.companion.speech
 
 import ai.moonshine.voice.JNI
 import ai.moonshine.voice.Transcriber
