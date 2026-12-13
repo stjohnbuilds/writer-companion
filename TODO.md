@@ -5,7 +5,10 @@ Rule is: resolve the failure after microphone start, preserve typing and existin
 - DONE — replace the affected native dependency, separate capture lifetime from editor lifetime and test speech interruption and explicit recovery. Recheck source goals.
 - DONE — installed over 0.1.3 on the emulator and checked draft, permissions, speech process and signature. Replaced the installer in the local Drive mirror.
 - OPEN — verify physical device startup, first words and pause. Keep this open. Recheck source goals.
-- NEXT RELEASE — add a small Open updates link to the stable private Drive Install folder. Use the phone’s existing Drive sign-in. No embedded credentials, updater service or new permissions. Check folder access, account mismatch, browser fallback, back to draft, Android confirmation and retained drafts. Recheck source goals before proceeding.
+- PROPOSED — use Google Play internal testing for updates, independently of Docs. A Drive shortcut alone leaves the sync dependency and Samsung installation restriction in place. Recheck source goals before each step.
+  1. Confirm owner approval and existing account status before any enrollment or key transfer. Verify the original signing key backup and preserve the installed application ID. No new signing identity. Recheck README.
+  2. Build a higher-version Android App Bundle, check compressed size and signing, restrict delivery to the owner's test account. Document a repeatable release command with limited permissions and explicit release approval. Verify access from that account. Recheck README.
+  3. Verify Play updates an existing install with a synthetic draft, with device protections enabled. Test a second release and Play's in-app update prompt. Verify cancellation, interrupted download, restart and unchanged drafts. Keep open until confirmed. Recheck README.
 
 ## 13 December 2026 — Open speech trial
 
