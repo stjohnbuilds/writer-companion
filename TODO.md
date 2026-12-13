@@ -3,7 +3,7 @@ Rule is: protect unsent text silently. No manuscript store, new-chat navigation,
 - DONE — inspected the supplied mobile chat reference (header, compact transcript, voice and send controls), Android menu conventions https://developer.android.com/develop/ui/compose/components/menus and existing key, update, storage and speech owners. Compare rendered normal and short windows before delivery. Recheck W4/W5.
 - DONE in code — explicit OpenRouter Send with bounded same-route context, reply streaming, stop and error recovery. Check https://openrouter.ai/docs/guides/features/presets and https://openrouter.ai/docs/api/reference/streaming. Verify no secrets in logs or automatic submissions. Recheck W4.
 - DONE — replace full editor with one bottom composer, independent scrolling, five or six lines subject to height, speech cancel and stop, Settings, saved selection and keyboard handling. Check migration, pause, interrupted send and restart. Recheck W5.
-- 70% — verify release over 0.1.7, publish after checks and confirm real phone response separately. Recheck README.
+- DONE — installed over 0.1.7 and verified published release. OPEN — confirm real phone response separately. Recheck README.
 
 ## 13 December 2026 — Direct Android updates · open
 
