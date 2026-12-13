@@ -72,3 +72,9 @@ Rule is: save each input in its originating chat. Only the matching answer can u
 Verified signed upgrade from 0.1.8 with unsent input, normal and narrow layout, drawer settings and recording on the emulator. Separate disposable test provider verified synthetic v2 migration, three ordered sends with fourth input preserved across chat changes, stop during recording and forced restart without replay. Real hosted follow-ups on a Fold remain unverified.
 
 Public latest v0.1.9 verified without sign-in, 186571897 bytes. SHA256 2e7c4a1f9b458a2fc0dcfbee4ea5db5c17d11a44129e78e8b667fcbdda962216. Replaced local Drive installer, remote Drive sync unverified. Retired previous installer asset.
+
+## 13 December 2026 — 0.1.10 provider navigation, stopping and cache
+
+Rule is: give deliberate cancellation precedence over errors from closing a stream. Separate connection management from the model shortcut. Use the navigation pattern in https://developer.android.com/design/ui/mobile/guides/patterns/settings with matching button and destination names. Settings now opens explicit Connections and Updates buttons. ModelSettings owns two encrypted configurations. ChatTransport shares streaming, isolates addresses and keys, and never redirects. Cache cleanup checks installer package and version before removal under the same lock as replacement.
+
+Checked 13 unit tests, archive, permissions, signature and alignment. Inspected normal and narrow layouts, confirmed a synthetic saved key persisted and checked a private profile with a dummy host. Tested disappearance of the model selector in Local. Disposable debug fixture closed a simulated request with an error before and after a token, verified user stop versus real failure display, and verified cached installer deletion on launch. Physical phone, actual private HTTPS, discovery, local streaming and LAN handoff remain unverified.

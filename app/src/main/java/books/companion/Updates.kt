@@ -133,6 +133,6 @@ internal fun UpdatesButton(enabled: Boolean) {
     val activity = LocalActivity.current as ComponentActivity
     val model = remember(activity) { ViewModelProvider(activity)[Updates::class.java] }
     val focus = LocalFocusManager.current
-    TextButton(enabled = enabled, onClick = { focus.clearFocus(); model.checkLatest() }) { Text("Updates") }
+    NavigationRow("Updates", enabled = enabled) { focus.clearFocus(); model.checkLatest() }
     model.Prompt(activity)
 }

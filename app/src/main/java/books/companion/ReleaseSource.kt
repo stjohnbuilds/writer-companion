@@ -28,6 +28,19 @@ internal class ReleaseSource(private val app: Context) {
     private val directory = File(app.cacheDir, "updates")
     val installer = File(directory, name)
 
+    private companion object { val fileLock = Any() }
+
+    @Suppress("DEPRECATION")
+    fun cleanInstalledPackage() {
+        synchronized(fileLock) {
+            if (!installer.isFile) return
+            val archive = app.packageManager.getPackageArchiveInfo(installer.path, 0) ?: return
+            if (archive.packageName == app.packageName && archive.longVersionCode <= BuildConfig.VERSION_CODE) {
+                installer.delete()
+            }
+        }
+    }
+
     private fun open(address: String): HttpsURLConnection {
         var url = URL(address)
         repeat(4) {
@@ -102,7 +115,7 @@ internal class ReleaseSource(private val app: Context) {
             check(digest.digest().joinToString("") { "%02x".format(it) } == release.sha)
             verify(part, release.version)
             currentCoroutineContext().ensureActive()
-            check(part.renameTo(installer))
+            synchronized(fileLock) { check(part.renameTo(installer)) }
         } finally {
             conn.disconnect()
             part.delete()

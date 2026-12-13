@@ -98,6 +98,7 @@ internal fun Control(label: String, enabled: Boolean, action: () -> Unit) {
             fun line(a: Int, b: Int, c: Int, d: Int) =
                 drawLine(color, point(a,b), point(c,d), pen, StrokeCap.Round)
             when (label) {
+                "Switch model" -> { line(11,15,18,22); line(18,22,25,15) }
                 "Chats" -> { line(7,12,29,12); line(7,19,25,19); line(7,26,20,26) }
                 "Settings" -> {
                     for ((y,x) in listOf(12 to 14, 24 to 22)) {

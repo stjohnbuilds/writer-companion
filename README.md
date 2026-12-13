@@ -1,6 +1,6 @@
 # Writer Companion
 
-Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit OpenRouter sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
+Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit hosted or private sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
 
 ## Install and update
 
@@ -27,7 +27,8 @@ One Android application, one signed package, one draft store. The tree follows r
       Drafts.kt                Writer state owner, current input, speech completion and send lifecycle
       Composer.kt              bounded message box, recording and send controls
       ChatDrawer.kt            new chat and recent chat selection
-      Settings.kt              model picker, theme and management controls
+      Settings.kt              chat model menu, theme and navigation controls
+      LocalProfile.kt          private HTTPS address validation and model discovery
       OpenRouter.kt            model profiles, context limit and validated stream
       Notebook.kt              private SQLite records and schema migrations
       speech/
@@ -68,8 +69,14 @@ Future book-aware chat selects project, optional book, source permissions, curre
 
 ## Chat on 0.1.9
 
-Open the top-left menu for New chat and Recent chats. Settings is at top right in the drawer and the conversation. It holds the OpenRouter model picker, Connections for the encrypted key, optional Dark mode and Updates. Type or dictate. Stop to review, cancel to restore the text from before recording, or tap the arrow to finish capture and request a reply. Confirm the first cloud send after changing model or key. Test with a harmless greeting before sending writing. There is no document access. Protect unpublished material according to the service terms.
+Open the top-left menu for New chat and Recent chats. Settings lives at top right in the drawer and the conversation. The separate arrow beside it switches hosted models. Connections opens separate OpenRouter and Local screens. Type or dictate. Stop to review, cancel to restore the text from before recording, or tap the arrow to finish capture and request a reply. Confirm the first cloud send after changing model or key. Test with a harmless greeting before sending writing. There is no document access. Protect unpublished material according to the service terms.
 
 The current input survives interruption in the existing private database. No draft browser. Each chat has its own input. The latest 100 exchanges per chat are displayed. Clear conversation removes that chat’s messages on this phone after confirmation. A request uses at most eight consecutive prior exchanges with the same route and key session, capped at 16000 characters. Replacing the key or changing the route never forwards other routes' history. Do not paste keys into the chat. No automatic retries. A stopped or interrupted request may already have incurred usage. Incomplete replies are temporary and never sent as history.
 
-Each deliberate Send saves the submitted text and clears only its own input in one transaction. Keep typing or dictating while a reply arrives. New messages wait in order. A running request uses only earlier completed messages in the same chat and credential scope. Stop reply interrupts generation independently of the microphone. Stop or failure holds subsequent requests in that chat as unsent. Interrupted messages remain visible and can be returned to an empty composer with Edit message. Nothing automatically replays after restart. These are chat requests only. No document editing, attachment uploads or local inference in this release.
+Each deliberate Send saves the submitted text and clears only its own input in one transaction. Keep typing or dictating while a reply arrives. New messages wait in order. A running request uses only earlier completed messages in the same chat and credential scope. Stop reply interrupts generation independently of the microphone. Stop or failure holds subsequent requests in that chat as unsent. Interrupted messages remain visible and can be returned to an empty composer with Edit message. Nothing automatically replays after restart. These are chat requests only. No document editing or attachment uploads.
+
+## 0.1.10 connections
+
+Tap the arrow beside Settings for a hosted model. Open Settings → Connections → OpenRouter for the key and model choices. Existing keys stay in their original encrypted file. Local has a separate encrypted profile, separate context and one selected model, so the arrow disappears when Local is active. Switching connections requires explicit selection. No automatic fallback.
+
+Use a private OpenAI-compatible HTTPS endpoint with a certificate trusted by Android. Enter the root URL or /v1, the local server key if required, and an exact model ID. Find models queries /v1/models without sending chat. Save connection stores the details without proving reachability. Choose Use Local and send a harmless test. Edit requires re-entry of an existing local key so changing the address cannot forward the saved key. Local chat expects a streamed /v1/chat/completions response identifying the requested model. No plain HTTP, redirects, automatic VPN activation or network switching. On launch the app removes its cached installer only when the same package is already installed at that version or later.

@@ -13,27 +13,13 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun Settings(vm: Writer, close: () -> Unit) {
-    var choosing by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = close, title = { Text("Settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Model · OpenRouter", style = MaterialTheme.typography.labelLarge)
-                Box {
-                    OutlinedButton(enabled = !vm.sending, onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(vm.route.label + "   $  ▾")
-                    }
-                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-                        Route.entries.forEach { route ->
-                            DropdownMenuItem(text = { Text(route.label + "  $" + if (route == vm.route) "  ✓" else "") },
-                                onClick = { vm.choose(route); choosing = false })
-                        }
-                    }
-                }
-                Text("$ uses OpenRouter credits", style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.height(8.dp))
-                ConnectionsButton(!vm.sending)
-                Row(Modifier.fillMaxWidth().toggleable(vm.darkMode, role = Role.Switch,
+                ConnectionsButton(vm)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(vm.darkMode, role = Role.Switch,
                     onValueChange = vm::changeTheme).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Dark mode", Modifier.weight(1f))
@@ -50,4 +36,37 @@ internal fun Settings(vm: Writer, close: () -> Unit) {
         text = { Text("Delete sent messages and replies from this phone? Unsent text will stay.") },
         confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; close() }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
+}
+
+@Composable
+internal fun ModelPicker(vm: Writer) {
+    if (vm.route == Route.Local) return
+    val options = Route.entries.filterNot { it == Route.Local }
+    if (options.size < 2) return
+    var choosing by remember { mutableStateOf(false) }
+    Box {
+        Control("Switch model", !vm.sending && !vm.busy) { choosing = true }
+        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+            Text("OpenRouter · paid", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelMedium)
+            options.forEach { route ->
+                DropdownMenuItem(text = { Text(route.label + "  $" + if (route == vm.route) "  ✓" else "") },
+                    onClick = { vm.choose(route); choosing = false })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NavigationRow(label: String, detail: String = "", enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("›", style = MaterialTheme.typography.headlineSmall)
+    }
 }

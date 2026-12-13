@@ -27,7 +27,7 @@ class ChatTest {
     }
     @Test fun exactTextAndNoFallback() {
         val text = "line\n[idea] 🪶"
-        for (route in Route.entries) {
+        for (route in Route.entries.filterNot { it == Route.Local }) {
             val body = requestBody(route, listOf(sample), text)
             assertEquals(route.id, body.getString("model"))
             assertEquals(route == Route.Qwen, body.has("preset"))

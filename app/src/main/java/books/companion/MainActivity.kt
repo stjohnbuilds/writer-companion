@@ -2,6 +2,8 @@ package books.companion
 
 import android.Manifest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
@@ -33,6 +35,9 @@ class MainActivity : ComponentActivity() {
     private val state by viewModels<Writer>()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { ReleaseSource(applicationContext).cleanInstalledPackage() }
+        }
         enableEdgeToEdge()
         setContent {
             val dark = state.darkMode
@@ -94,6 +99,13 @@ private fun WriterScreen(vm: Writer) {
                 contentAlignment = Alignment.TopCenter) {
                 val height = maxHeight
                 val compact = height < 690.dp
+                val narrow = maxWidth < 350.dp
+                val titleSize = when {
+                    maxWidth < 315.dp -> 14.sp
+                    narrow -> 16.sp
+                    compact -> 18.sp
+                    else -> 20.sp
+                }
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)) {
                     if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 58.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -101,11 +113,12 @@ private fun WriterScreen(vm: Writer) {
                             focus.clearFocus()
                             scope.launch { drawer.open() }
                         }
-                        if (this@BoxWithConstraints.maxWidth >= 350.dp) Image(painterResource(R.drawable.icon), null,
+                        if (this@BoxWithConstraints.maxWidth >= 390.dp) Image(painterResource(R.drawable.icon), null,
                             Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp)))
-                        Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = if (compact) 18.sp else 20.sp,
+                        Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp))
+                            modifier = Modifier.weight(1f).padding(start = if (narrow) 0.dp else 8.dp))
+                        if (!drawer.isOpen) ModelPicker(vm)
                         if (!drawer.isOpen) Control("Settings", !vm.busy, openSettings)
                         else Spacer(Modifier.width(48.dp))
                     }
@@ -139,7 +152,7 @@ private fun WriterScreen(vm: Writer) {
     if (settings) Settings(vm) { settings = false }
     if (vm.confirming) AlertDialog(onDismissRequest = { vm.confirming = false },
         title = { Text("Send to " + vm.route.label + "?") },
-        text = { Text("This uses OpenRouter credits. Each send includes your message and up to eight recent exchanges with this model. Audio stays on this phone.") },
+        text = { Text(if (vm.route == Route.Local) "Send this message and recent local context to your configured private server?" else "This uses OpenRouter credits. Each send includes your message and up to eight recent exchanges with this model. Audio stays on this phone.") },
         confirmButton = { TextButton(onClick = { vm.confirming = false; vm.approve(); vm.send() }) { Text("Send") } },
         dismissButton = { TextButton(onClick = { vm.confirming = false }) { Text("Cancel") } })
 }

@@ -24,7 +24,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
     var failed by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
     var phase by mutableStateOf(Phase.Idle); private set
-    private val provider: ChatProvider = OpenRouter(KeyVault(app))
+    private val provider: ChatProvider = ChatTransport(KeyVault(app), KeyVault(app, local = true))
     private val preferences = app.getSharedPreferences("chat", 0)
     var darkMode by mutableStateOf(preferences.getBoolean("dark", false))
         private set
@@ -41,13 +41,14 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
     private val waiting = mutableStateListOf<Request>()
     private var running by mutableStateOf<Request?>(null)
     private var job: Job? = null
+    private var stopped: Request? = null
     private var interruptedChat: String? = null
     var partial by mutableStateOf(""); private set
     var committing by mutableStateOf(false); private set
     private val problems = mutableStateMapOf<Long,String>()
     private data class Request(val chat: String, val model: Route, val turn: Exchange)
     val sending get() = submitting || running != null || waiting.isNotEmpty()
-    val currentReply get() = running?.takeIf { it.chat == active.id }?.turn?.seq
+    val currentReply get() = running?.takeIf { it.chat == active.id && it !== stopped }?.turn?.seq
     fun queued(seq: Long) = waiting.any { it.turn.seq == seq }
     fun problem(seq: Long) = problems[seq] ?: "Interrupted · no automatic retry"
     val editable get() = loaded && !switching && !submitting
@@ -56,15 +57,25 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
     private var sendAfterSpeech = false
     private var discard = false
     val canSend get() = editable && !failed && active.text.isNotBlank()
+    val hostedRoute get() = Route.entries.firstOrNull {
+        it != Route.Local && it.id == preferences.getString("hosted", null)
+    } ?: Route.Qwen
+    private fun accountFor(model: Route) =
+        preferences.getString(if (model == Route.Local) "localAccount" else "account", null).orEmpty()
     fun choose(next: Route) {
         if (sending || busy || next == route) return
+        if (route != Route.Local) preferences.edit().putString("hosted",route.id).apply()
         route = next
         preferences.edit().putString("route", next.id).remove("approved").apply()
     }
     val needsApproval get() = preferences.getString("approved", null) != route.id
     fun approve() { preferences.edit().putString("approved", route.id).apply() }
     fun stopReply() {
-        if (!committing) job?.cancel()
+        val request = running ?: return
+        if (committing || request.chat != active.id) return
+        stopped = request
+        problems[request.turn.seq] = "Reply stopped."
+        job?.cancel()
     }
     fun send() {
         if (!canSend || busy || needsApproval) return
@@ -74,7 +85,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             return
         }
         val model = route
-        val turn = Exchange(text, "", model.id, preferences.getString("account", null).orEmpty())
+        val turn = Exchange(text, "", model.id, accountFor(model))
         val empty = active.copy(text = "", time = System.currentTimeMillis())
         interruptedChat = null
         submitting = true
@@ -106,7 +117,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             try {
                 val prior = withContext(disk) { db.historyBefore(chat, turn.seq) }
                 val context = contextFor(prior, model.id, turn.account)
-                check(preferences.getString("account", null).orEmpty() == turn.account)
+                check(accountFor(model) == turn.account)
                 val answer = withTimeout(240000) {
                     provider.reply(model, context, turn.question) { part ->
                         viewModelScope.launch {
@@ -125,6 +136,10 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             catch (_: Exception) {
                 problem = if (committing) "Couldn’t save the reply." else failure(0).notice
             } finally {
+                if (stopped === request) {
+                    problem = "Reply stopped."
+                    stopped = null
+                }
                 if (problem != null) {
                     if (submitting) interruptedChat = chat
                     problems[turn.seq] = problem
