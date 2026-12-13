@@ -35,14 +35,27 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
     var route by mutableStateOf(Route.entries.firstOrNull { it.id == preferences.getString("route", null) } ?: Route.Qwen)
         private set
     var history by mutableStateOf(emptyList<Exchange>()); private set
-    var partial by mutableStateOf(""); private set
-    var sending by mutableStateOf(false); private set
-    var committing by mutableStateOf(false); private set
+    var recent by mutableStateOf(emptyList<Recent>()); private set
+    var switching by mutableStateOf(false); private set
+    var submitting by mutableStateOf(false); private set
+    private val waiting = mutableStateListOf<Request>()
+    private var running by mutableStateOf<Request?>(null)
     private var job: Job? = null
+    private var interruptedChat: String? = null
+    var partial by mutableStateOf(""); private set
+    var committing by mutableStateOf(false); private set
+    private val problems = mutableStateMapOf<Long,String>()
+    private data class Request(val chat: String, val model: Route, val turn: Exchange)
+    val sending get() = submitting || running != null || waiting.isNotEmpty()
+    val currentReply get() = running?.takeIf { it.chat == active.id }?.turn?.seq
+    fun queued(seq: Long) = waiting.any { it.turn.seq == seq }
+    fun problem(seq: Long) = problems[seq] ?: "Interrupted · no automatic retry"
+    val editable get() = loaded && !switching && !submitting
+    val canSwitch get() = editable && !busy && !saving && !failed
     var confirming by mutableStateOf(false)
     private var sendAfterSpeech = false
     private var discard = false
-    val canSend get() = loaded && !failed && !sending && active.text.isNotBlank()
+    val canSend get() = editable && !failed && active.text.isNotBlank()
     fun choose(next: Route) {
         if (sending || busy || next == route) return
         route = next
@@ -61,51 +74,89 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             return
         }
         val model = route
-        val account = preferences.getString("account", null).orEmpty()
-        val context = contextFor(history, model.id, account)
-        sending = true
+        val turn = Exchange(text, "", model.id, preferences.getString("account", null).orEmpty())
+        val empty = active.copy(text = "", time = System.currentTimeMillis())
+        interruptedChat = null
+        submitting = true
         message = null
-        partial = ""
-        job = viewModelScope.launch {
-            val request = coroutineContext.job
+        viewModelScope.launch {
             try {
-                withContext(disk) { db.write(active) }
-                if (failed) throw ChatError("Save failed. Retry saving before sending.")
+                val saved = withContext(disk) { db.submit(turn, empty) }
+                active = empty
+                history = (history + saved).takeLast(100)
+                if (interruptedChat == empty.id) problems[saved.seq] = "Not sent after the interruption."
+                else waiting.add(Request(empty.id, model, saved))
+                refreshRecent()
+                startNext()
+            } catch (_: Exception) {
+                message = "Couldn’t save this message. It wasn’t sent."
+            } finally { submitting = false }
+        }
+    }
+
+    private fun startNext() {
+        if (running != null || waiting.isEmpty()) return
+        val request = waiting.removeAt(0)
+        val (chat, model, turn) = request
+        running = request
+        partial = ""
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            var problem: String? = null
+            val task = coroutineContext.job
+            try {
+                val prior = withContext(disk) { db.historyBefore(chat, turn.seq) }
+                val context = contextFor(prior, model.id, turn.account)
+                check(preferences.getString("account", null).orEmpty() == turn.account)
                 val answer = withTimeout(240000) {
-                    provider.reply(model, context, text) { part ->
-                        viewModelScope.launch { if (request.isActive && job === request && !committing) partial = part }
+                    provider.reply(model, context, turn.question) { part ->
+                        viewModelScope.launch {
+                            if (task.isActive && running === request && !committing) partial = part
+                        }
                     }
                 }
                 ensureActive()
                 committing = true
                 partial = answer
-                val turn = Exchange(text, answer, model.id, account)
-                val empty = active.copy(text = "", time = System.currentTimeMillis())
-                withContext(disk) { db.complete(turn, empty) }
-                active = empty
-                history = (history + turn).takeLast(100)
-            } catch (_: TimeoutCancellationException) { message = "Reply timed out. Your message is still here." }
-            catch (_: CancellationException) { message = "Stopped. Your message is still here." }
-            catch (error: ChatError) { message = error.notice }
+                withContext(disk) { db.complete(chat, turn.seq, answer) }
+                if (active.id == chat) history = history.map { if (it.seq == turn.seq) it.copy(answer = answer) else it }
+            } catch (_: TimeoutCancellationException) { problem = "Reply timed out." }
+            catch (_: CancellationException) { problem = "Reply stopped." }
+            catch (error: ChatError) { problem = error.notice }
             catch (_: Exception) {
-                message = if (committing) "Couldn’t save the reply. Check device storage." else failure(0).notice
+                problem = if (committing) "Couldn’t save the reply." else failure(0).notice
             } finally {
-                sending = false
+                if (problem != null) {
+                    if (submitting) interruptedChat = chat
+                    problems[turn.seq] = problem
+                    waiting.filter { it.chat == chat }.forEach { problems[it.turn.seq] = "Not sent after the interruption." }
+                    waiting.removeAll { it.chat == chat }
+                }
+                running = null
                 committing = false
-                if (message == null) partial = ""
+                partial = ""
+                if (viewModelScope.isActive) startNext()
             }
+        }
+        job?.start()
+    }
+    private fun refreshRecent() {
+        viewModelScope.launch {
+            try { recent = withContext(disk) { db.recent() } }
+            catch (_: Exception) { message = "Couldn’t refresh recent chats." }
         }
     }
     fun clearHistory() {
-        if (sending || busy || saving) return
-        saving = true
+        if (sending || !canSwitch) return
+        val id = active.id
+        switching = true
         viewModelScope.launch {
             try {
-                withContext(disk) { db.clearHistory() }
+                withContext(disk) { db.clearHistory(id) }
+                history.forEach { problems.remove(it.seq) }
                 history = emptyList()
-                partial = ""
+                refreshRecent()
             } catch (_: Exception) { message = "Couldn’t clear conversation." }
-            finally { saving = false }
+            finally { switching = false }
         }
     }
     val meter = MutableStateFlow(0f)
@@ -113,16 +164,33 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
 
     init { load() }
     fun load() {
+        if (switching) return
+        open(preferences.getString("chat",null))
+    }
+    fun select(id: String?) {
+        if (canSwitch && id != active.id) open(id ?: Draft().id)
+    }
+    private fun open(requested: String?) {
+        switching = true
         viewModelScope.launch {
             try {
-                history = withContext(disk) { db.history() }
-                active = withContext(disk) { db.current() } ?: Draft()
+                val (items, input, turns) = withContext(disk) {
+                    val items = db.recent()
+                    val id = requested ?: items.firstOrNull()?.id ?: Draft().id
+                    Triple(items, db.current(id), db.history(id))
+                }
+                recent = items
+                active = input
+                history = turns
+                preferences.edit().putString("chat",input.id).apply()
+                message = null
                 loaded = true
             } catch (_: Exception) { message = "Couldn’t open messages. Check device storage and try again." }
+            finally { switching = false }
         }
     }
     fun edit(text: String) {
-        if (sending) return
+        if (!editable) return
         active = active.copy(text = text, time = System.currentTimeMillis())
         store()
     }
@@ -135,7 +203,12 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             try {
                 withContext(disk) { db.write(next) }
                 if (pending[next.id] === next) pending.remove(next.id)
-                if (index == revision) failed = pending.isNotEmpty()
+                if (index == revision) {
+                    failed = pending.isNotEmpty()
+                    val title = history.firstOrNull()?.question ?: next.text
+                    recent = listOfNotNull(if (title.isBlank()) null else Recent(next.id,title.take(90))) +
+                        recent.filterNot { it.id == next.id }
+                }
             } catch (_: Exception) { failed = true }
             finally { if (index == revision) saving = false }
         }
@@ -159,7 +232,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
         session?.pause()
     }
     fun record() {
-        if (!loaded || busy || failed || sending) return
+        if (!editable || busy || failed) return
         discard = false
         val original = active.text
         message = null

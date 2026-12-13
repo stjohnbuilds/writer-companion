@@ -14,14 +14,15 @@ internal enum class Route(val label: String, val id: String) {
     Claude("Claude Sonnet 5.5", "anthropic/claude-sonnet-5.5")
 }
 
-internal data class Exchange(val question: String, val answer: String, val model: String, val account: String)
+internal data class Exchange(val question: String, val answer: String, val model: String, val account: String, val seq: Long = 0)
 
 internal fun contextFor(history: List<Exchange>, model: String, account: String): List<Exchange> {
     var remaining = 16000
-    return history.asReversed().take(8).takeWhile {
+    return history.asReversed().asSequence().takeWhile { it.model == model && it.account == account }
+        .filter { it.answer.isNotBlank() }.take(8).takeWhile {
         remaining -= it.question.length + it.answer.length
-        it.model == model && it.account == account && remaining >= 0
-    }.reversed()
+        remaining >= 0
+    }.toList().reversed()
 }
 
 internal class ChatError(val notice: String) : IOException()

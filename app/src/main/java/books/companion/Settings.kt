@@ -20,7 +20,7 @@ internal fun Settings(vm: Writer, close: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Model · OpenRouter", style = MaterialTheme.typography.labelLarge)
                 Box {
-                    OutlinedButton(onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(enabled = !vm.sending, onClick = { choosing = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(vm.route.label + "   $  ▾")
                     }
                     DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
@@ -32,16 +32,16 @@ internal fun Settings(vm: Writer, close: () -> Unit) {
                 }
                 Text("$ uses OpenRouter credits", style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                ModelButton(true)
+                ConnectionsButton(!vm.sending)
                 Row(Modifier.fillMaxWidth().toggleable(vm.darkMode, role = Role.Switch,
                     onValueChange = vm::changeTheme).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Dark mode", Modifier.weight(1f))
                     Switch(checked = vm.darkMode, onCheckedChange = null)
                 }
-                UpdatesButton(true)
-                if (vm.history.isNotEmpty() || vm.partial.isNotEmpty()) {
-                    TextButton(onClick = { clearing = true }, enabled = !vm.saving) { Text("Clear conversation") }
+                UpdatesButton(!vm.sending)
+                if (vm.history.isNotEmpty()) {
+                    TextButton(onClick = { clearing = true }, enabled = vm.canSwitch && !vm.sending) { Text("Clear conversation") }
                 }
             }
         }, confirmButton = { TextButton(onClick = close) { Text("Done") } })

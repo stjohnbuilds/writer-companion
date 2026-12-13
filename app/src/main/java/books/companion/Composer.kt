@@ -23,42 +23,40 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
     val speech = vm.busy
     val lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { line.toDp() }
     val lines = ((height / 3 - 64.dp) / lineHeight).toInt().coerceIn(1, if (compact) 5 else 6)
-    val text = if (vm.sending) "" else vm.active.text
+    val text = vm.active.text
     var value by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
     Surface(Modifier.fillMaxWidth().padding(bottom = if (compact) 5.dp else 10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
-            if (!vm.sending) {
-                val scroll = rememberScrollState()
-                LaunchedEffect(text, speech) {
-                    if (speech) {
-                        withFrameNanos { }
-                        scroll.scrollTo(scroll.maxValue)
-                    }
+            val scroll = rememberScrollState()
+            LaunchedEffect(text, speech) {
+                if (speech) {
+                    withFrameNanos { }
+                    scroll.scrollTo(scroll.maxValue)
                 }
-                Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 9.dp, top = 8.dp)) {
-                    if (text.isEmpty()) Text(when (vm.phase) {
-                        Phase.Idle -> "Message Writer Manager"
-                        Phase.Preparing -> "Starting…"
-                        Phase.Listening -> "Listening…"
-                        Phase.Finishing -> "Finishing…"
-                    }, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = line,
-                        fontSize = if (compact) 15.sp else 17.sp, maxLines = 1)
-                    if (speech) {
-                        Text(text, Modifier.fillMaxWidth().heightIn(max = lineHeight * lines + 2.dp)
-                            .verticalScroll(scroll), fontSize = if (compact) 15.sp else 17.sp,
-                            lineHeight = line, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else BasicTextField(value, {
-                        value = it
-                        if (it.text != text) vm.edit(it.text)
-                    }, readOnly = !vm.loaded, maxLines = lines, textStyle = TextStyle(
-                        fontSize = if (compact) 15.sp else 17.sp, lineHeight = line,
-                        fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message" })
-                }
+            }
+            Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 9.dp, top = 8.dp)) {
+                if (text.isEmpty()) Text(when (vm.phase) {
+                    Phase.Idle -> "Message Writer Manager"
+                    Phase.Preparing -> "Starting…"
+                    Phase.Listening -> "Listening…"
+                    Phase.Finishing -> "Finishing…"
+                }, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant, lineHeight = line,
+                    fontSize = if (compact) 15.sp else 17.sp, maxLines = 1)
+                if (speech) {
+                    Text(text, Modifier.fillMaxWidth().heightIn(max = lineHeight * lines + 2.dp)
+                        .verticalScroll(scroll), fontSize = if (compact) 15.sp else 17.sp,
+                        lineHeight = line, fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else BasicTextField(value, {
+                    value = it
+                    if (it.text != text) vm.edit(it.text)
+                }, readOnly = !vm.editable, maxLines = lines, textStyle = TextStyle(
+                    fontSize = if (compact) 15.sp else 17.sp, lineHeight = line,
+                    fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message" })
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (speech) {
@@ -77,10 +75,9 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
                     Control("Stop dictation", vm.phase != Phase.Finishing, action = vm::pause)
                 } else {
                     Spacer(Modifier.weight(1f))
-                    if (!vm.sending) Control("Dictate", vm.loaded && !vm.failed, action = onRecord)
+                    Control("Dictate", vm.editable && !vm.failed, action = onRecord)
                 }
-                if (vm.sending) Control("Stop reply", !vm.committing, action = vm::stopReply)
-                else Control("Send", vm.canSend && vm.phase != Phase.Finishing, action = onSend)
+                Control("Send", vm.canSend && vm.phase != Phase.Finishing, action = onSend)
             }
         }
     }
@@ -88,7 +85,7 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
 
 @Composable
 internal fun Control(label: String, enabled: Boolean, action: () -> Unit) {
-    val filled = label == "Send" || label == "Stop reply"
+    val filled = label == "Send"
     val scheme = MaterialTheme.colorScheme
     val color = if (!enabled) scheme.onSurfaceVariant else if (filled) scheme.onPrimary else scheme.primary
     IconButton(onClick = action, enabled = enabled, modifier = Modifier.size(48.dp)
@@ -101,6 +98,7 @@ internal fun Control(label: String, enabled: Boolean, action: () -> Unit) {
             fun line(a: Int, b: Int, c: Int, d: Int) =
                 drawLine(color, point(a,b), point(c,d), pen, StrokeCap.Round)
             when (label) {
+                "Chats" -> { line(7,12,29,12); line(7,19,25,19); line(7,26,20,26) }
                 "Settings" -> {
                     for ((y,x) in listOf(12 to 14, 24 to 22)) {
                         line(8,y,x-3,y)

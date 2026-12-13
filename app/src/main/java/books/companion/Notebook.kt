@@ -8,38 +8,73 @@ import java.util.UUID
 
 internal data class Draft(val id: String = UUID.randomUUID().toString(), val text: String = "",
                           val time: Long = System.currentTimeMillis())
+internal data class Recent(val id: String, val title: String)
 
-internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db", null, 2) {
+internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE drafts(id TEXT PRIMARY KEY, body TEXT NOT NULL, changed INTEGER NOT NULL)")
         createHistory(db)
     }
     private fun createHistory(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE exchanges(seq INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, model TEXT NOT NULL, account TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE exchanges(seq INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, model TEXT NOT NULL, account TEXT NOT NULL, chat TEXT NOT NULL)")
+        indexChats(db)
+    }
+    private fun indexChats(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX chat_order ON exchanges(chat,seq)")
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
-        check(old == 1 && new == 2)
-        createHistory(db)
+        check(new == 3 && old in 1..2)
+        if (old == 1) createHistory(db) else {
+            val id = db.rawQuery("SELECT id FROM drafts ORDER BY changed DESC,rowid DESC LIMIT 1", null)
+                .use { if (it.moveToFirst()) it.getString(0) else UUID.randomUUID().toString() }
+            db.execSQL("INSERT OR IGNORE INTO drafts VALUES(?,?,?)", arrayOf(id,"",System.currentTimeMillis()))
+            db.execSQL("ALTER TABLE exchanges ADD COLUMN chat TEXT NOT NULL DEFAULT ''")
+            db.execSQL("UPDATE exchanges SET chat=?", arrayOf(id))
+            indexChats(db)
+        }
     }
-    fun history(): List<Exchange> = readableDatabase.rawQuery(
-        "SELECT question,answer,model,account FROM exchanges ORDER BY seq DESC LIMIT 100", null
+    fun recent(): List<Recent> = readableDatabase.rawQuery("""
+        SELECT id, coalesce((SELECT substr(question,1,90) FROM exchanges
+            WHERE chat=drafts.id ORDER BY seq LIMIT 1),substr(body,1,90)) AS title
+        FROM drafts WHERE length(trim(body))>0 OR EXISTS(SELECT 1 FROM exchanges WHERE chat=drafts.id)
+        ORDER BY changed DESC,rowid DESC
+    """, null).use { c ->
+        buildList { while (c.moveToNext()) add(Recent(c.getString(0), c.getString(1))) }
+    }
+    fun history(id: String) = historyBefore(id, Long.MAX_VALUE)
+    fun historyBefore(id: String, seq: Long): List<Exchange> = readableDatabase.rawQuery(
+        "SELECT question,answer,model,account,seq FROM exchanges WHERE chat=? AND seq<? ORDER BY seq DESC LIMIT 100", arrayOf(id,seq.toString())
     ).use { c ->
-        buildList { while(c.moveToNext()) add(Exchange(c.getString(0), c.getString(1), c.getString(2), c.getString(3))) }.reversed()
+        buildList {
+            while(c.moveToNext()) add(Exchange(c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4)))
+        }.reversed()
     }
-    fun complete(turn: Exchange, empty: Draft) {
+    fun submit(turn: Exchange, empty: Draft): Exchange {
         val db = writableDatabase
         db.beginTransaction()
         try {
-            db.execSQL("INSERT INTO exchanges(question,answer,model,account) VALUES(?,?,?,?)",
-                arrayOf(turn.question, turn.answer, turn.model, turn.account))
+            val row = ContentValues().apply {
+                put("question",turn.question)
+                put("answer","")
+                put("model",turn.model)
+                put("account",turn.account)
+                put("chat",empty.id)
+            }
+            val seq = db.insertOrThrow("exchanges",null,row)
             write(empty)
             db.setTransactionSuccessful()
+            return turn.copy(seq = seq)
         } finally { db.endTransaction() }
     }
-    fun current(): Draft? = readableDatabase.rawQuery(
-        "SELECT id,body,changed FROM drafts ORDER BY changed DESC, rowid DESC LIMIT 1", null
+    fun complete(chat: String, seq: Long, answer: String) {
+        require(answer.isNotBlank())
+        val data = ContentValues().apply { put("answer",answer) }
+        check(writableDatabase.update("exchanges", data, "chat=? AND seq=? AND answer=''", arrayOf(chat,seq.toString())) == 1)
+    }
+    fun current(id: String): Draft = readableDatabase.rawQuery(
+        "SELECT body,changed FROM drafts WHERE id=?", arrayOf(id)
     ).use { cursor ->
-        if (cursor.moveToNext()) Draft(cursor.getString(0), cursor.getString(1), cursor.getLong(2)) else null
+        if (cursor.moveToNext()) Draft(id, cursor.getString(0), cursor.getLong(1)) else Draft(id)
     }
     fun write(draft: Draft) {
         val data = ContentValues().apply {
@@ -49,5 +84,5 @@ internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db",
         }
         writableDatabase.replaceOrThrow("drafts", null, data)
     }
-    fun clearHistory() { writableDatabase.delete("exchanges", null, null) }
+    fun clearHistory(id: String) { writableDatabase.delete("exchanges", "chat=?", arrayOf(id)) }
 }

@@ -1,6 +1,6 @@
 # Writer Companion
 
-Installed Android dictation and chat companion for split screen with Google Docs. One conversation with offline speech and explicit OpenRouter sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
+Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit OpenRouter sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
 
 ## Install and update
 
@@ -26,6 +26,7 @@ One Android application, one signed package, one draft store. The tree follows r
       ReleaseSource.kt         version, allowed hosts, size, digest, app and certificate checks
       Drafts.kt                Writer state owner, current input, speech completion and send lifecycle
       Composer.kt              bounded message box, recording and send controls
+      ChatDrawer.kt            new chat and recent chat selection
       Settings.kt              model picker, theme and management controls
       OpenRouter.kt            model profiles, context limit and validated stream
       Notebook.kt              private SQLite records and schema migrations
@@ -65,8 +66,10 @@ Rule is: release only on request. Keep personal names, local paths, corresponden
 Future book-aware chat selects project, optional book, source permissions, current location and revision. Assemble shared writing rules, project rules, eligible extracts and current request on each turn. A new selection must never silently reuse unrelated text. Only use linked books when explicitly requested and permitted. Keep cloud versus local visible. Switching a profile changes address, model, protected credential and capability budget, never manuscript authority. A cloud request must respect the user's approval for the specific material. No automatic rerouting. OpenRouter endpoint https://openrouter.ai/api/v1 with @preset/writer-companion. Confirm the expected Qwen model and privacy choices before sending. Keep instructions in the application. The preset and key are independent. No provider connection ships in 0.1.5.
 
 
-## Chat on 0.1.8
+## Chat on 0.1.9
 
-Settings holds the paid OpenRouter model picker, encrypted key, optional Dark mode and Updates. Type or dictate. Stop to review, cancel to restore the text from before recording, or tap the arrow to finish capture and request a reply. Confirm the first cloud send after changing model or key. Test with a harmless greeting before sending writing. There is no document access. Protect unpublished material according to the service terms.
+Open the top-left menu for New chat and Recent chats. Settings is at top right in the drawer and the conversation. It holds the OpenRouter model picker, Connections for the encrypted key, optional Dark mode and Updates. Type or dictate. Stop to review, cancel to restore the text from before recording, or tap the arrow to finish capture and request a reply. Confirm the first cloud send after changing model or key. Test with a harmless greeting before sending writing. There is no document access. Protect unpublished material according to the service terms.
 
-The current input survives interruption in the existing private database. No draft browser. Previous records remain untouched and only the latest input is shown. The latest 100 completed exchanges are displayed. Clear conversation removes all completed exchanges on this phone after confirmation. A request uses at most eight consecutive prior exchanges with the same route and key session, capped at 16000 characters. Replacing the key or changing the route never forwards other routes' history. Do not paste keys into the chat. No automatic retries. A stopped or interrupted request may already have incurred usage. Incomplete replies are temporary and never sent as history.
+The current input survives interruption in the existing private database. No draft browser. Each chat has its own input. The latest 100 exchanges per chat are displayed. Clear conversation removes that chat’s messages on this phone after confirmation. A request uses at most eight consecutive prior exchanges with the same route and key session, capped at 16000 characters. Replacing the key or changing the route never forwards other routes' history. Do not paste keys into the chat. No automatic retries. A stopped or interrupted request may already have incurred usage. Incomplete replies are temporary and never sent as history.
+
+Each deliberate Send saves the submitted text and clears only its own input in one transaction. Keep typing or dictating while a reply arrives. New messages wait in order. A running request uses only earlier completed messages in the same chat and credential scope. Stop reply interrupts generation independently of the microphone. Stop or failure holds subsequent requests in that chat as unsent. Interrupted messages remain visible and can be returned to an empty composer with Edit message. Nothing automatically replays after restart. These are chat requests only. No document editing, attachment uploads or local inference in this release.

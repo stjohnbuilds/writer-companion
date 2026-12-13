@@ -18,6 +18,13 @@ class ChatTest {
         assertTrue(context(sample.copy(question = "a".repeat(16001))).isEmpty())
         assertEquals(8, contextFor(List(12) { sample }, model.id, "session").size)
     }
+    @Test fun incompleteMessagesStayOutOfContext() {
+        val pending = sample.copy(question = "Next", answer = "")
+        assertEquals(listOf(sample), context(sample, pending))
+        assertEquals(emptyList<Exchange>(), context(sample, pending.copy(account = "other")))
+        assertEquals(emptyList<Exchange>(), context(sample, pending.copy(model = Route.Kimi.id)))
+        assertEquals(listOf(sample, sample), context(sample, pending, sample))
+    }
     @Test fun exactTextAndNoFallback() {
         val text = "line\n[idea] 🪶"
         for (route in Route.entries) {

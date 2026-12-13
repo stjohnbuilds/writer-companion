@@ -1,6 +1,7 @@
 package books.companion
 
 import android.Manifest
+import kotlinx.coroutines.launch
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
@@ -76,42 +77,62 @@ private fun WriterScreen(vm: Writer) {
         if (vm.busy) activity.window.addFlags(flag)
         onDispose { activity.window.clearFlags(flag) }
     }
-    Surface(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
-            contentAlignment = Alignment.TopCenter) {
-            val height = maxHeight
-            val compact = height < 690.dp
-            Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)) {
-                if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 58.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(R.drawable.icon), null,
-                        Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp)))
-                    Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = if (compact) 18.sp else 20.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = 8.dp))
-                    Control("Settings", enabled = !vm.busy && !vm.sending) {
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val openSettings = { focus.clearFocus(); settings = true }
+    val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen || vm.canSwitch,
+        drawerContent = {
+            ChatDrawer(vm, openSettings) { id ->
+                focus.clearFocus()
+                vm.select(id)
+                scope.launch { drawer.close() }
+            }
+        }) {
+        Surface(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+                contentAlignment = Alignment.TopCenter) {
+                val height = maxHeight
+                val compact = height < 690.dp
+                Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)) {
+                    if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 58.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Control("Chats", vm.canSwitch) {
+                            focus.clearFocus()
+                            scope.launch { drawer.open() }
+                        }
+                        if (this@BoxWithConstraints.maxWidth >= 350.dp) Image(painterResource(R.drawable.icon), null,
+                            Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp)))
+                        Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = if (compact) 18.sp else 20.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        if (!drawer.isOpen) Control("Settings", !vm.busy, openSettings)
+                        else Spacer(Modifier.width(48.dp))
+                    }
+                    stateHolder.SaveableStateProvider(vm.active.id) {
+                        Conversation(vm, Modifier.weight(1f).fillMaxWidth())
+                    }
+                    if (vm.failed || vm.message != null) {
+                        TextButton(onClick = {
+                            vm.message = null
+                            if (vm.failed) vm.store() else if (!vm.loaded) vm.load()
+                        }, modifier = Modifier.heightIn(max = 90.dp)) {
+                            Text(if (vm.failed) "Save failed · Retry" else vm.message.orEmpty() +
+                                if (vm.loaded) "  Dismiss" else "  Retry", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                    if (vm.currentReply != null) {
+                        TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
+                    }
+                    key(vm.active.id) { Composer(vm, height, onRecord = {
                         focus.clearFocus()
-                        settings = true
-                    }
+                        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                            vm.record() else permission.launch(Manifest.permission.RECORD_AUDIO)
+                    }, onSend = {
+                        focus.clearFocus()
+                        vm.requestSend()
+                    }) }
                 }
-                Conversation(vm, Modifier.weight(1f).fillMaxWidth())
-                if (vm.failed || vm.message != null) {
-                    TextButton(onClick = {
-                        vm.message = null
-                        if (vm.failed) vm.store() else if (!vm.loaded) vm.load()
-                    }, modifier = Modifier.heightIn(max = 90.dp)) {
-                        Text(if (vm.failed) "Save failed · Retry" else vm.message.orEmpty() +
-                            if (vm.loaded) "  Dismiss" else "  Retry", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                Composer(vm, height, onRecord = {
-                    focus.clearFocus()
-                    if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
-                        vm.record() else permission.launch(Manifest.permission.RECORD_AUDIO)
-                }, onSend = {
-                    focus.clearFocus()
-                    vm.requestSend()
-                })
             }
         }
     }
@@ -126,14 +147,29 @@ private fun WriterScreen(vm: Writer) {
 @Composable
 private fun Conversation(vm: Writer, modifier: Modifier) {
     val list = rememberLazyListState()
-    LaunchedEffect(vm.sending) { if (vm.sending) list.scrollToItem(0) }
+    val newest = vm.history.lastOrNull()?.seq
+    LaunchedEffect(newest) {
+        if (newest != null && (vm.queued(newest) || newest == vm.currentReply)) list.scrollToItem(0)
+    }
     LazyColumn(modifier, state = list, reverseLayout = true, contentPadding = PaddingValues(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom)) {
-        if (vm.sending || vm.partial.isNotEmpty()) item {
-            Turn(if (vm.sending) vm.active.text else "",
-                vm.partial.ifBlank { "Thinking…" }, incomplete = !vm.sending)
+        items(vm.history.asReversed(), key = { it.seq }) { turn ->
+            val running = turn.seq == vm.currentReply
+            val queued = vm.queued(turn.seq)
+            val interrupted = !running && !queued && turn.answer.isEmpty()
+            val reply = when {
+                running -> vm.partial.ifBlank { "Thinking…" }
+                queued -> "Waiting…"
+                interrupted -> vm.problem(turn.seq)
+                else -> turn.answer
+            }
+            Column {
+                Turn(turn.question, reply, interrupted)
+                if (interrupted && vm.active.text.isEmpty() && !vm.busy && vm.editable) {
+                    TextButton(onClick = { vm.edit(turn.question) }) { Text("Edit message") }
+                }
+            }
         }
-        items(vm.history.asReversed()) { Turn(it.question, it.answer) }
     }
 }
 
@@ -144,7 +180,6 @@ private fun Turn(question: String, answer: String, incomplete: Boolean = false) 
             shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
             SelectionContainer { Text(question, Modifier.padding(14.dp, 10.dp), fontFamily = FontFamily.Serif, lineHeight = 23.sp) }
         }
-        if (incomplete) Text("Incomplete reply", color = MaterialTheme.colorScheme.error)
-        SelectionContainer { Text(answer, fontFamily = FontFamily.Serif, lineHeight = 24.sp) }
+        SelectionContainer { Text(answer, color = if (incomplete) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, fontFamily = FontFamily.Serif, lineHeight = 24.sp) }
     }
 }

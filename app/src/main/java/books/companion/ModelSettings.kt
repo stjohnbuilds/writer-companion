@@ -49,11 +49,11 @@ internal class ModelSettings(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-internal fun ModelButton(enabled: Boolean) {
+internal fun ConnectionsButton(enabled: Boolean) {
     val owner = androidx.activity.compose.LocalActivity.current as androidx.activity.ComponentActivity
     val focus = LocalFocusManager.current
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(enabled = enabled, onClick = { focus.clearFocus(); open = true }) { Text("OpenRouter key") }
+    TextButton(enabled = enabled, onClick = { focus.clearFocus(); open = true }) { Text("Connections") }
     if (!open) return
     val model = remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
     val loading = model.state == KeyState.Loading
@@ -76,7 +76,8 @@ internal fun ModelButton(enabled: Boolean) {
             shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("OpenRouter", style = MaterialTheme.typography.headlineSmall)
+                Text("Connections", style = MaterialTheme.typography.headlineSmall)
+                Text("OpenRouter", style = MaterialTheme.typography.titleMedium)
                 if (model.error) Text("Couldn’t complete that change. Check the key status below.",
                     color = MaterialTheme.colorScheme.error)
                 when {

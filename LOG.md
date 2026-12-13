@@ -56,3 +56,17 @@ Rule is: keep speech and typed input in the same bounded composer. Preserve the 
 Checked ten unit tests, signing, alignment, permissions and package scan. Installed over 0.1.7 on an emulator with existing input. Checked recording start, cancellation, model and theme persistence, missing key, update error and retry. Inspected tall, narrow and wide windows. Separate disposable mock provider verified streaming, interruption, retry and conversation restart. Real paid provider response, account-specific preset behaviour, physical keyboard and Fold testing remain open.
 
 Public latest v0.1.8 verified without sign-in, 186522745 bytes. SHA256 cb5adc59e9c805bf3117b347dd5df0fffeda760fe6b8a71cc59757844123bdad. Replaced local Drive installer, remote Drive sync unverified. Retired the previous installer asset.
+
+## 13 December 2026 — Chat follow-up plan
+
+Rule is: a reply must never own the next input. Short phone trial confirmed hosted reply and compact dictation. Traced shared input lifecycle and recorded the open delivery order in TODO. No build or deployment in this planning step.
+
+## 13 December 2026 — Ordered requests and project chats
+
+Rule is: keep submitted instructions distinct from the editable message and account for each correction across document revisions. Updated the open roadmap after inspecting the latest handover and mobile navigation references. Library has 75 numbered checks, with 67 labelled real and 8 invented, differing from the stated split. No production documents or app behaviour changed.
+
+## 13 December 2026 — 0.1.9 chat drawer and follow-ups
+
+Rule is: save each input in its originating chat. Only the matching answer can update a sent row. Notebook v3 assigns existing conversation rows to the latest input and indexes by chat and sequence. Writer runs explicit requests in order. No automatic restart after interruption. Existing key management is reached through Connections. No changes to speech recognition or signing identity.
+
+Verified signed upgrade from 0.1.8 with unsent input, normal and narrow layout, drawer settings and recording on the emulator. Separate disposable test provider verified synthetic v2 migration, three ordered sends with fourth input preserved across chat changes, stop during recording and forced restart without replay. Real hosted follow-ups on a Fold remain unverified.
