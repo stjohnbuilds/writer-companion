@@ -4,7 +4,7 @@ Private installed Android dictation and chat companion for split screen with Goo
 
 ## Install and update
 
-Open My Drive → GitHub → writer-companion → Install → Writer Companion.apk on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. This private build has no network permission. Grant microphone access when starting dictation. Pause releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
+Open https://github.com/stjohnbuilds/writer-companion/releases/latest with the authorized account. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. This private build has no network permission. Grant microphone access when starting dictation. Pause releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
 
 The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. The app contains no model credentials or cloud authorization. First use requires room for the 186 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
 
@@ -20,6 +20,7 @@ One Android application, one signed package, one draft store. The tree follows r
 
     app/src/main/java/books/companion/
       MainActivity.kt          Android permission and window lifecycle, rendering and user gestures
+      Updates.kt               installed version and private release handoff through the browser
       Drafts.kt                Writer state owner, selection, edit and undo, ordered persistence
       Notebook.kt              private SQLite records and schema migrations
       speech/
@@ -41,3 +42,14 @@ Speech events move through one path. The UI requests permission. Writer captures
 - Editing owns validation, authorship, preview, apply receipt and guarded inverse. Only its Google gateway may write to selected documents. Re-read after uncertain outcomes. Do not duplicate the manuscript locally as an editable master.
 - Plot and continuity reuse the same library and action gate. Preserve approval history, invalidate affected references on change, and surface conflicts before changing related documents.
 - Backup and release verify copies and in-place upgrades independently of the interactive writing flow. A new device needs a restore path. Application updates alone do not transfer records.
+
+
+## Private release runbook
+
+Rule is: release only on request. Keep one active installer on the private repository. On 0.1.5 or later choose Updates → Open GitHub. Compare the displayed installed version to the release title. Browser handles login, connectivity, download and account errors. No background checks, token or installer permission. A signed-out private link may show 404. Sign in with the authorized account and reopen. Samsung installation restrictions still apply.
+
+1. Read RULES and current TODO. Build as above after increasing buildNumber. Run ./verify-release.sh with the previous signed APK. Check the app ID, permissions, certificate and version in the release. Confirm private repository and access to the original key without sharing it.
+2. Test that exact build over the previous version with a synthetic draft. Check permission denial, recording, loss and retry, small layouts, Updates and cancellation. Record the tested SHA-256. Commit and push reviewed code to main.
+3. Run ./publish-release.sh TESTED_SHA256 'Short changes' with authenticated GitHub CLI. A draft remains private until the remote file digest matches. If interrupted, inspect the draft by tag, verify the digest and resume without creating duplicate versions. Never replace a published tag with different bytes.
+4. Verify latest and size online. Keep only the latest active installer asset after successful upgrade. Keep release history in Git. Replace the single Drive backup after verification. Distinguish web verification from phone testing.
+5. Play migration is optional. Before enrolling verify the original signing key backup. Supply that same signing identity to Play with explicit authorization, keep the same package, increase the version, test an in-place update and retained drafts before retiring this route. Replace the Updates action at its single entry point.

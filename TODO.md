@@ -1,10 +1,20 @@
+## 13 December 2026 — Private updates · open
+
+Rule is: use GitHub Releases first and preserve the option to migrate to Play with the existing signing key, application ID and increasing version codes. No change to manuscript access. Actual Fold startup and short dictation confirmed by owner. Longer W2 trial remains open.
+
+- DONE — read the app tree, toolbar and save gate, GitHub stable latest link, Firefox Android update handoff and Material dialog guidance. Follow external account handling and explicit confirmation. No distribution secrets or installation permission on device. Recheck README.
+- DONE — one header action and dismissible dialog showing the installed version and a private release link. Verify opening, back, no handler, offline guidance, blocked while recording or saving, normal and small windows, draft through upgrade. No automatic version comparison in this path. Recheck source goals.
+- OPEN — build and verify on the emulator, publish signed package through a private draft release and compare remote hash and size before announcing. Verify authenticated mobile download on device when available. Recheck source goals.
+- OPEN — automatic comparison needs a limited read-only GitHub identity or Play. Never embed a permanent access token. Confirm separate account grants before provisioning. Recheck source goals.
+- NEXT — prepare W3 disposable document checks and W4 endpoint discovery. No live integration until the recording trial and access checks. Recheck goals and ask before closing.
+
 ## 13 December 2026 — W2 startup failure · open
 
 Rule is: resolve the failure after microphone start, preserve typing and existing work, and avoid accumulating parallel fixes. The original model library links to an affected runtime version. Exact device exit reason unavailable. Recheck README and RULES at each stage.
 - DONE — map the app tree, inspect engine and recording lifecycle, research Android processor compatibility and compare handover evidence.
 - DONE — replace the affected native dependency, separate capture lifetime from editor lifetime and test speech interruption and explicit recovery. Recheck source goals.
 - DONE — installed over 0.1.3 on the emulator and checked draft, permissions, speech process and signature. Replaced the installer in the local Drive mirror.
-- OPEN — verify physical device startup, first words and pause. Keep this open. Recheck source goals.
+- DONE — owner confirmed Fold startup and first words. Extended pause checks remain open. Recheck source goals.
 - PROPOSED — use Google Play internal testing for updates, independently of Docs. A Drive shortcut alone leaves the sync dependency and Samsung installation restriction in place. Recheck source goals before each step.
   1. Confirm owner approval and existing account status before any enrollment or key transfer. Verify the original signing key backup and preserve the installed application ID. No new signing identity. Recheck README.
   2. Build a higher-version Android App Bundle, check compressed size and signing, restrict delivery to the owner's test account. Document a repeatable release command with limited permissions and explicit release approval. Verify access from that account. Recheck README.

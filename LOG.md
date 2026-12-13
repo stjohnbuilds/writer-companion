@@ -19,3 +19,9 @@ Three unit tests completed. Lint had zero errors and seven warnings about depend
 ## 13 December 2026 — Delivery check
 
 Rule is: verify remote availability before announcing an update. The synced folder was empty online during upload. Confirmed one installer online at 177.8 MB as displayed by Drive and compared the local synced file byte-for-byte against the release. A Drive link alone cannot resolve Samsung Auto Blocker. Proposed owner-only Play internal testing in TODO. No enrollment, credentials or app changes made.
+
+## 13 December 2026 — GitHub distribution
+
+References inspected before implementation. Firefox Android sends users to an external distribution page for updates https://support.mozilla.org/en-US/kb/update-latest-version-firefox-android . Use the same handoff with GitHub's stable latest URL https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases and explicit dialog dismissal https://developer.android.com/develop/ui/compose/components/dialog . Preserve the same signing identity for a potential Play move https://developer.android.com/studio/publish/app-signing . No signing key transfer authorized.
+
+0.1.5 emulator saw a retained draft after update, visible installed version, keyboard dismissal, Cancel and back, and a disabled Updates button during recording. Inspected normal, narrow and short windows. Short dialog scrolls. Narrow header hides the title instead of clipping it. Chrome first launch handled browser handoff on the emulator, no authenticated mobile download or absent-browser test. No permissions added. W2 long dictation, phone upgrade and automatic comparison remain open.

@@ -82,6 +82,7 @@ private fun WriterScreen(vm: Writer) {
         val short = maxHeight < 390.dp
         val tiny = maxHeight < 245.dp
         val narrow = maxWidth < 350.dp
+        val showTitle = maxWidth >= (if (short) 445.dp else 365.dp)
         val copy: () -> Unit = {
             context.getSystemService(android.content.ClipboardManager::class.java)!!
                 .setPrimaryClip(ClipData.newPlainText("Draft", text))
@@ -93,10 +94,11 @@ private fun WriterScreen(vm: Writer) {
             verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.icon), null, Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)))
             Spacer(Modifier.width(10.dp))
-            if (!short || !narrow) Text("Companion", fontFamily=serif, fontSize=21.sp, color=ink,
+            if (showTitle) Text("Companion", fontFamily=serif, fontSize=21.sp, color=ink,
                 maxLines=1, overflow=TextOverflow.Ellipsis, modifier=Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
             if (short) TextButton(enabled=available && text.isNotBlank(), onClick={vm.select(Draft())}) { Text("+ New") }
+            UpdatesButton(available)
             TextButton(enabled=available, onClick={focus.clearFocus(); library=true}) { Text("Drafts") }
         }
         HorizontalDivider(color=Color(0xffe9ded8))
