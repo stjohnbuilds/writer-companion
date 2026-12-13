@@ -82,7 +82,8 @@ private fun WriterScreen(vm: Writer) {
         val short = maxHeight < 390.dp
         val tiny = maxHeight < 245.dp
         val narrow = maxWidth < 350.dp
-        val showTitle = maxWidth >= (if (short) 445.dp else 365.dp)
+        val headerWidth = maxWidth
+        val showTitle = maxWidth >= (if (short) 510.dp else 435.dp)
         val copy: () -> Unit = {
             context.getSystemService(android.content.ClipboardManager::class.java)!!
                 .setPrimaryClip(ClipData.newPlainText("Draft", text))
@@ -92,12 +93,13 @@ private fun WriterScreen(vm: Writer) {
         if (!tiny) {
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp, vertical=6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.icon), null, Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)))
+            if (!narrow && (!short || headerWidth >= 400.dp)) Image(painterResource(R.drawable.icon), null, Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)))
             Spacer(Modifier.width(10.dp))
             if (showTitle) Text("Companion", fontFamily=serif, fontSize=21.sp, color=ink,
                 maxLines=1, overflow=TextOverflow.Ellipsis, modifier=Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
-            if (short) TextButton(enabled=available && text.isNotBlank(), onClick={vm.select(Draft())}) { Text("+ New") }
+            if (short && headerWidth >= 340.dp) TextButton(enabled=available && text.isNotBlank(), onClick={vm.select(Draft())}) { Text("+ New") }
+            ModelButton(available)
             UpdatesButton(available)
             TextButton(enabled=available, onClick={focus.clearFocus(); library=true}) { Text("Drafts") }
         }

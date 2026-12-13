@@ -20,6 +20,8 @@ One Android application, one signed package, one draft store. The tree follows r
 
     app/src/main/java/books/companion/
       MainActivity.kt          Android permission and window lifecycle, rendering and user gestures
+      ModelSettings.kt         private key entry, replacement and confirmed removal
+      KeyVault.kt              Android Keystore AES-GCM and atomic private ciphertext file
       Updates.kt               installed version and private release handoff through the browser
       Drafts.kt                Writer state owner, selection, edit and undo, ordered persistence
       Notebook.kt              private SQLite records and schema migrations
@@ -57,3 +59,8 @@ Rule is: release only on request. Keep one active installer on the private repos
 ### Conversation and model boundary
 
 The saved chat selects project, optional book, source permissions, current location and revision. Assemble shared writing rules, project rules, eligible extracts and current request on each turn. A new selection must never silently reuse unrelated text. Only use linked books when explicitly requested and permitted. Keep cloud versus local visible. Switching a profile changes address, model, protected credential and capability budget, never manuscript authority. A cloud request must respect the user's approval for the specific material. No automatic rerouting. OpenRouter endpoint https://openrouter.ai/api/v1 with @preset/writer-companion. Confirm the expected Qwen model and privacy choices before sending. Keep instructions in the application. The preset and key are independent. No provider connection ships in 0.1.5.
+
+
+## OpenRouter key in 0.1.6
+
+Choose Model, paste a standard OpenRouter key and tap Save key. The app checks its format and reads back the encrypted value on the device. It does not check credits or call a provider. Removal only deletes this phone's copy. Keep the original in a password manager. Reinstalling on a different phone needs a fresh paste. The private key entry dialog prevents Android screen capture. Unsaved input is deliberately discarded on recreation. The app has no Internet permission. Do not add a key to code, builds, test fixtures, logs, saved UI state, backups or chat.

@@ -31,3 +31,7 @@ Verified 0.1.5 was latest on private GitHub with one APK matching local SHA-256 
 ## 13 December 2026 — Provider preparation
 
 Recorded project and series selection per conversation and optional book. Configured a single-model OpenRouter preset with provider data collection denied and zero retention requested. Catalogue checks only. Android credential entry and live model comparison pending. No manuscript or diagnostic text sent.
+
+## 13 December 2026 — Key storage 0.1.6
+
+Model opens a secure dialog bound to the activity. Only KeyVault handles an app-private, non-backed-up file protected by Android Keystore AES-GCM. Save reads back before reporting local success. Existing release signing and offline permission checks retained. Tested synthetic entry and saved status across process restart, invalid replacement, cancellation, confirmed removal and upgrade with a draft on the emulator. Inspected normal and narrow main screen, secure form via accessibility bounds. Real credential, physical keyboard and live requests not tested. See TODO for references.

@@ -1,3 +1,11 @@
+## 13 December 2026 — Key storage first · open
+
+Rule is: deliver one small update for protected key storage before chat or networking. Preserve offline behaviour. No model calls in 0.1.6.
+- DONE — read README, shared W4/W5 and existing permissions. Inspected Open WebUI connection settings https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai/ and Android Keystore https://developer.android.com/privacy-and-security/keystore . Follow an explicit masked field and Save, fixed provider and no editable URL. Recheck goals.
+- DONE on emulator except valid replacement and short view — Model entry on normal, narrow and short layouts. Mask input, never reveal a saved value, distinguish saved from connected. Verify cancel, back, invalid input, replacement, cold restart, removal and draft upgrade with a synthetic key. Recheck goals.
+- NEXT — retain one speech path. Move dictation to an independently scrollable bottom composer capped at about one third of available height. Leave chat scroll and reading position alone. Verify long dictation, keyboard, split screen, pause and recovery. Inspected Claude mobile input placement https://support.claude.com/en/articles/11101966-using-voice-mode-on-claude-mobile-apps . Recheck goals.
+- OPEN — explicit OpenRouter test and chat, selected Google Docs integration, project scope, safe edits, local model and recovery. No automatic submission. Recheck goals at each step and ask before closing.
+
 ## 13 December 2026 — Project-aware chats and model selection · open
 
 Rule is: each conversation owns one selected project and an optional book. A series can be selected on its own. Standalone projects need no series. The writing rules, selection, sources and action checks belong to the app across provider changes. Keep service credentials separate and outside Git.
