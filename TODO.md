@@ -4,7 +4,7 @@ Rule is: use GitHub Releases first and preserve the option to migrate to Play wi
 
 - DONE — read the app tree, toolbar and save gate, GitHub stable latest link, Firefox Android update handoff and Material dialog guidance. Follow external account handling and explicit confirmation. No distribution secrets or installation permission on device. Recheck README.
 - DONE — one header action and dismissible dialog showing the installed version and a private release link. Verify opening, back, no handler, offline guidance, blocked while recording or saving, normal and small windows, draft through upgrade. No automatic version comparison in this path. Recheck source goals.
-- OPEN — build and verify on the emulator, publish signed package through a private draft release and compare remote hash and size before announcing. Verify authenticated mobile download on device when available. Recheck source goals.
+- DONE — published 0.1.5 privately and verified latest tag, hash and size. OPEN — authenticated mobile download on device. Recheck source goals.
 - OPEN — automatic comparison needs a limited read-only GitHub identity or Play. Never embed a permanent access token. Confirm separate account grants before provisioning. Recheck source goals.
 - NEXT — prepare W3 disposable document checks and W4 endpoint discovery. No live integration until the recording trial and access checks. Recheck goals and ask before closing.
 
@@ -30,3 +30,7 @@ Rule is: test real phone dictation before connecting services. The shared accept
 - OPEN — add tests for isolation of unrelated worlds, shared lore without copying, book exceptions, chapter-specific spoilers, conflict with an older summary, superseded or rejected options and plot updates after approval. Map existing status terms without rewriting sources. Verify guided planning from series through chapter packet, decision history, actual manuscript and scene state, then continuity audit. Recheck goals.
 - OPEN after W2 — W3 separate Google authorization and disposable multi-tab tests. W4 private host identity, model identifier and provider contract, no public endpoint. Keep tokens and document permissions outside language output. Verify loss of connectivity and unclear outcomes. Recheck source goals.
 - OPEN later — W5–W10 chat, navigation, retrieval, writing safeguards, verified Drive recovery and device tests. No production writes before separate approval. Recheck source goals and ask before closure.
+
+## 13 December 2026 — W3 preparation only
+
+Rule is: keep nested chapter tests separate from production Google access. Read https://developers.google.com/workspace/docs/api/how-tos/tabs and https://developers.google.com/workspace/docs/api/reference/rest/v1/documents/batchUpdate before implementing. Verify a synthetic nested book with two identical chapter titles, Unicode, pre-existing styling, a suggested edit and empty chapter. A title alone cannot select an ambiguous tab. Preserve tab and revision, and refuse replay against another revision. Recheck shared W2 and W3 goals before live integration.

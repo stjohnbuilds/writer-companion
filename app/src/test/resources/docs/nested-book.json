@@ -1,0 +1,336 @@
+{
+  "documentId": "synthetic-only",
+  "revisionId": "fixture-1",
+  "tabs": [
+    {
+      "title": "Cover",
+      "tabId": "cover",
+      "documentTab": {
+        "body": {
+          "content": [
+            {
+              "endIndex": 1,
+              "sectionBreak": {}
+            },
+            {
+              "startIndex": 1,
+              "endIndex": 16,
+              "paragraph": {
+                "paragraphStyle": {
+                  "namedStyleType": "NORMAL_TEXT"
+                },
+                "elements": [
+                  {
+                    "startIndex": 1,
+                    "endIndex": 16,
+                    "textRun": {
+                      "content": "Winter Harbour\n"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "title": "Part One",
+      "tabId": "part-a",
+      "documentTab": {
+        "body": {
+          "content": [
+            {
+              "endIndex": 1,
+              "sectionBreak": {}
+            },
+            {
+              "startIndex": 1,
+              "endIndex": 10,
+              "paragraph": {
+                "paragraphStyle": {
+                  "namedStyleType": "HEADING_1"
+                },
+                "elements": [
+                  {
+                    "startIndex": 1,
+                    "endIndex": 10,
+                    "textRun": {
+                      "content": "Part One\n"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "childTabs": [
+        {
+          "title": "Chapter 9",
+          "tabId": "a9",
+          "documentTab": {
+            "body": {
+              "content": [
+                {
+                  "endIndex": 1,
+                  "sectionBreak": {}
+                },
+                {
+                  "startIndex": 1,
+                  "endIndex": 7,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "HEADING_1"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 1,
+                        "endIndex": 7,
+                        "textRun": {
+                          "content": "Storm\n"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "startIndex": 7,
+                  "endIndex": 38,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "NORMAL_TEXT"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 7,
+                        "endIndex": 16,
+                        "textRun": {
+                          "content": "🌊 Café ",
+                          "textStyle": {
+                            "italic": true
+                          }
+                        }
+                      },
+                      {
+                        "startIndex": 16,
+                        "endIndex": 24,
+                        "textRun": {
+                          "content": "at dawn.",
+                          "textStyle": {
+                            "foregroundColor": {
+                              "color": {
+                                "rgbColor": {
+                                  "blue": 1
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "startIndex": 24,
+                        "endIndex": 37,
+                        "textRun": {
+                          "content": " [Check tide]",
+                          "textStyle": {
+                            "foregroundColor": {
+                              "color": {
+                                "rgbColor": {
+                                  "red": 1
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "startIndex": 37,
+                        "endIndex": 38,
+                        "textRun": {
+                          "content": "\n"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "startIndex": 38,
+                  "endIndex": 43,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "HEADING_1"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 38,
+                        "endIndex": 43,
+                        "textRun": {
+                          "content": "Calm\n"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "startIndex": 43,
+                  "endIndex": 63,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "NORMAL_TEXT"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 43,
+                        "endIndex": 63,
+                        "textRun": {
+                          "content": "The boats returned.\n"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "parentTabId": "part-a"
+        },
+        {
+          "title": "Chapter 10",
+          "tabId": "a10",
+          "documentTab": {
+            "body": {
+              "content": [
+                {
+                  "endIndex": 1,
+                  "sectionBreak": {}
+                },
+                {
+                  "startIndex": 1,
+                  "endIndex": 2,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "NORMAL_TEXT"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 1,
+                        "endIndex": 2,
+                        "textRun": {
+                          "content": "\n"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "parentTabId": "part-a"
+        }
+      ]
+    },
+    {
+      "title": "Part Two",
+      "tabId": "part-b",
+      "documentTab": {
+        "body": {
+          "content": [
+            {
+              "endIndex": 1,
+              "sectionBreak": {}
+            },
+            {
+              "startIndex": 1,
+              "endIndex": 10,
+              "paragraph": {
+                "paragraphStyle": {
+                  "namedStyleType": "HEADING_1"
+                },
+                "elements": [
+                  {
+                    "startIndex": 1,
+                    "endIndex": 10,
+                    "textRun": {
+                      "content": "Part Two\n"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "childTabs": [
+        {
+          "title": "Chapter 9",
+          "tabId": "b9",
+          "documentTab": {
+            "body": {
+              "content": [
+                {
+                  "endIndex": 1,
+                  "sectionBreak": {}
+                },
+                {
+                  "startIndex": 1,
+                  "endIndex": 7,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "HEADING_1"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 1,
+                        "endIndex": 7,
+                        "textRun": {
+                          "content": "Storm\n"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "startIndex": 7,
+                  "endIndex": 34,
+                  "paragraph": {
+                    "paragraphStyle": {
+                      "namedStyleType": "NORMAL_TEXT"
+                    },
+                    "elements": [
+                      {
+                        "startIndex": 7,
+                        "endIndex": 17,
+                        "textRun": {
+                          "content": "The boats "
+                        }
+                      },
+                      {
+                        "startIndex": 17,
+                        "endIndex": 24,
+                        "textRun": {
+                          "content": "nearly ",
+                          "suggestedInsertionIds": [
+                            "pending"
+                          ]
+                        }
+                      },
+                      {
+                        "startIndex": 24,
+                        "endIndex": 34,
+                        "textRun": {
+                          "content": "returned.\n"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "parentTabId": "part-b"
+        }
+      ]
+    }
+  ]
+}
