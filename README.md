@@ -1,10 +1,10 @@
 # Writer Companion
 
-Private installed Android dictation and chat companion for split screen with Google Docs. First stage is offline speech and editable local drafts. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
+Installed Android dictation and chat companion for split screen with Google Docs. First stage is offline speech and editable local drafts. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
 
 ## Install and update
 
-Open https://github.com/stjohnbuilds/writer-companion/releases/latest with the authorized account. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. This private build has no network permission. Grant microphone access when starting dictation. Pause releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
+Open https://github.com/stjohnbuilds/writer-companion/releases/latest. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. From 0.1.7 choose Updates in the app. When a newer version is available tap Update. The app downloads the signed package and asks Android to install it. Android may require installation permission for this source. Grant microphone access when starting dictation. Pause releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
 
 The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. The app contains no model credentials or cloud authorization. First use requires room for the 186 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
 
@@ -22,7 +22,8 @@ One Android application, one signed package, one draft store. The tree follows r
       MainActivity.kt          Android permission and window lifecycle, rendering and user gestures
       ModelSettings.kt         private key entry, replacement and confirmed removal
       KeyVault.kt              Android Keystore AES-GCM and atomic private ciphertext file
-      Updates.kt               installed version and private release handoff through the browser
+      Updates.kt               in-app download progress and Android installer handoff
+      ReleaseSource.kt         version, allowed hosts, size, digest, app and certificate checks
       Drafts.kt                Writer state owner, selection, edit and undo, ordered persistence
       Notebook.kt              private SQLite records and schema migrations
       speech/
@@ -46,11 +47,11 @@ Speech events move through one path. The UI requests permission. Writer captures
 - Backup and release verify copies and in-place upgrades independently of the interactive writing flow. A new device needs a restore path. Application updates alone do not transfer records.
 
 
-## Private release runbook
+## Public release runbook
 
-Rule is: release only on request. Keep one active installer on the private repository. On 0.1.5 or later choose Updates → Open GitHub. Compare the displayed installed version to the release title. Browser handles login, connectivity, download and account errors. No background checks, token or installer permission. A signed-out private link may show 404. Sign in with the authorized account and reopen. Samsung installation restrictions still apply.
+Rule is: release only on request. Keep personal names, local paths, correspondence, credentials and account details out of all commits and binaries. Use a GitHub noreply address. Review every file and generated archive. The app contacts GitHub only after the user requests an update. Network permission does not authorize sending any draft.
 
-1. Read RULES and current TODO. Build as above after increasing buildNumber. Run ./verify-release.sh with the previous signed APK. Check the app ID, permissions, certificate and version in the release. Confirm private repository and access to the original key without sharing it.
+1. Read RULES and current TODO. Build as above after increasing buildNumber. Run ./verify-release.sh with the previous signed APK. Check the app ID, permissions, certificate and version in the release. Confirm public repository and access to the original key without sharing it.
 2. Test that exact build over the previous version with a synthetic draft. Check permission denial, recording, loss and retry, small layouts, Updates and cancellation. Record the tested SHA-256. Commit and push reviewed code to main.
 3. Run ./publish-release.sh TESTED_SHA256 'Short changes' with authenticated GitHub CLI. A draft remains private until the remote file digest matches. If interrupted, inspect the draft by tag, verify the digest and resume without creating duplicate versions. Never replace a published tag with different bytes.
 4. Verify latest and size online. Keep only the latest active installer asset after successful upgrade. Keep release history in Git. Replace the single Drive backup after verification. Distinguish web verification from phone testing.

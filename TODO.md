@@ -1,3 +1,10 @@
+## 13 December 2026 — Direct Android updates · open
+
+Rule is: one public source and release location. No private information, user quotations, personal commit details, embedded build paths or credentials. Preserve package name and signing identity. Do not publish an installer before checking the final archive. Verify anonymous availability.
+- DONE — inspected existing header and browser shortcut, Play's explicit Update action https://support.google.com/googleplay/answer/113412 and Signal certificate check https://signal.org/android/apk/ plus Android PackageManager installation permissions and FileProvider. Recheck README.
+- IN PROGRESS — replace external link with check, version and size, explicit Update, cancellable download, signature and hash check, Android consent, recovery from permission denial, offline, cancel or corrupted file. Test screen width, changes of window size and draft preservation. One last manual install for the older version. Recheck goals.
+- OPEN — confirm actual Fold upgrade, then resume connection and composer. No automatic submission. Recheck goals before closing.
+
 ## 13 December 2026 — Next after key setup · open
 
 Rule is: ship device storage first. The active next job is a real conversation with an independently scrolling composer, without any implicit transmission. Keep this plan open for review.

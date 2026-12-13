@@ -17,7 +17,8 @@ done
 test "$(version "$new")" -gt "$(version "$old")"
 "$tools/zipalign" -c -P 16 4 "$new"
 permissions=$("$tools/aapt" dump permissions "$new" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort)
-test "$permissions" = "$(printf '%s\n' android.permission.RECORD_AUDIO "$id.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")"
+test "$permissions" = "$(printf '%s\n' android.permission.INTERNET android.permission.RECORD_AUDIO android.permission.REQUEST_INSTALL_PACKAGES "$id.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")"
+python3 check-package.py "$new"
 files=$(unzip -Z1 "$new")
 if grep -Eq 'check\.pcm|testbench' <<< "$files"; then exit 1; fi
 test "$(grep -c 'libonnxruntime.so' <<< "$files")" = 1

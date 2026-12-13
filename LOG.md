@@ -38,3 +38,7 @@ Model opens a secure dialog bound to the activity. Only KeyVault handles an app-
 
 Synthetic replacement confirmed locally and in short-window accessibility state. Draft intact on returning to passport dimensions. The OpenRouter catalogue listed Qwen4 35B A3B, Kimi K3 and Claude. Preset only specifies Qwen. Quick model selection is planned separately. Price markers refer to billing, since local models also process tokens.
 Private latest release v0.1.6 verified against signed APK, 186456589 bytes, SHA256 1de4e074322e724731225bc42aed51237957ce40a813449e4b401c565c5c7144. Physical phone check pending.
+
+## 13 December 2026 — 0.1.7 direct updates
+
+Rule is: no browser handoff on update checks. New app checks a public release only on request and verifies a fixed package, SHA-256, version and installed signing certificate before Android handles consent. Earlier distribution files withdrawn. Map source paths during native compilation and reject local path markers in release archives. Emulated install over 0.1.6, microphone start and pause and failed lookup before release. No device-level consent verified yet. Preserve app signing identity and keep unpublished keys outside the tree.

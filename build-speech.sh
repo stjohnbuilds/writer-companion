@@ -47,13 +47,14 @@ done
 ort=moon-src/core/third-party/onnxruntime/lib/android/arm64
 mkdir -p "$ort"
 unzip -p ort.aar jni/arm64-v8a/libonnxruntime.so > "$ort/libonnxruntime.so"
-cmake -S moon-src/core -B native -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+map="-ffile-prefix-map=$PWD=source -ffile-prefix-map=$HOME=build"
+cmake -S moon-src/core -B native-clean -DCMAKE_C_FLAGS="$map" -DCMAKE_CXX_FLAGS="$map" -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-cmake --build native --target moonshine-jni -j3
+cmake --build native-clean --target moonshine-jni -j5
 jni=package/jni/arm64-v8a
 mkdir -p "$jni"
 unzip -oq upstream.aar -x 'jni/*' -d package
-cp "$ort/libonnxruntime.so" native/libmoonshine.so native/moonshine-jni/libmoonshine-jni.so "$jni/"
+cp "$ort/libonnxruntime.so" native-clean/libmoonshine.so native-clean/moonshine-jni/libmoonshine-jni.so "$jni/"
 "$tools/llvm-strip" --strip-unneeded "$jni/libmoonshine.so" "$jni/libmoonshine-jni.so"
 "$tools/llvm-readelf" --version-info "$jni/libmoonshine.so" | grep 'Name: VERS_1.25.1'
 (cd package; zip -q -r "$out/speech.new.aar" .)
