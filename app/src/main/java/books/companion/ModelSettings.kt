@@ -53,7 +53,7 @@ internal fun ModelButton(enabled: Boolean) {
     val owner = androidx.activity.compose.LocalActivity.current as androidx.activity.ComponentActivity
     val focus = LocalFocusManager.current
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(enabled = enabled, onClick = { focus.clearFocus(); open = true }) { Text("Model") }
+    TextButton(enabled = enabled, onClick = { focus.clearFocus(); open = true }) { Text("OpenRouter key") }
     if (!open) return
     val model = remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
     val loading = model.state == KeyState.Loading
@@ -77,13 +77,12 @@ internal fun ModelButton(enabled: Boolean) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("OpenRouter", style = MaterialTheme.typography.headlineSmall)
-                Text("Qwen4 35B A3B", color = MaterialTheme.colorScheme.primary)
                 if (model.error) Text("Couldn’t complete that change. Check the key status below.",
                     color = MaterialTheme.colorScheme.error)
                 when {
                     loading -> Text("Checking key…")
                     removing -> {
-                        Text("Remove the key from this phone? Your OpenRouter account and drafts won’t change.")
+                        Text("Remove the key from this phone? Your OpenRouter account and messages won’t change.")
                         Button(onClick = { removing = false; model.change { remove() } }) { Text("Remove key") }
                     }
                     model.state == KeyState.Empty || replace -> {
@@ -105,7 +104,7 @@ internal fun ModelButton(enabled: Boolean) {
                     }
                     else -> {
                         Text(if (model.state == KeyState.Saved)
-                            "Key saved on this phone. Connection not tested."
+                            "Key saved on this phone."
                             else "This phone can’t read the saved key. Replace it or remove it.")
                         OutlinedButton(onClick = { replace = true }, modifier = Modifier.fillMaxWidth()) { Text("Replace key") }
                         TextButton(onClick = { removing = true }) { Text("Remove key",color=MaterialTheme.colorScheme.error) }

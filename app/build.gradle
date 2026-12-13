@@ -12,8 +12,8 @@ android {
         applicationId 'com.stjohnbuilds.writercompanion'
         minSdk 29
         targetSdk 36
-        versionCode = providers.gradleProperty('buildNumber').getOrElse('7').toInteger()
-        versionName = '0.1.' + providers.gradleProperty('buildNumber').getOrElse('7')
+        versionCode = providers.gradleProperty('buildNumber').getOrElse('8').toInteger()
+        versionName = '0.1.' + providers.gradleProperty('buildNumber').getOrElse('8')
         ndk { abiFilters 'arm64-v8a' }
     }
     signingConfigs {
@@ -48,5 +48,6 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.11.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4'
     implementation files('libs/speech.aar')
+    testImplementation 'org.json:json:20250517'
     testImplementation 'junit:junit:4.13.2'
 }

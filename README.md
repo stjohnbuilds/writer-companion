@@ -1,12 +1,12 @@
 # Writer Companion
 
-Installed Android dictation and chat companion for split screen with Google Docs. First stage is offline speech and editable local drafts. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
+Installed Android dictation and chat companion for split screen with Google Docs. One conversation with offline speech and explicit OpenRouter sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
 
 ## Install and update
 
-Open https://github.com/stjohnbuilds/writer-companion/releases/latest. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. From 0.1.7 choose Updates in the app. When a newer version is available tap Update. The app downloads the signed package and asks Android to install it. Android may require installation permission for this source. Grant microphone access when starting dictation. Pause releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
+Open https://github.com/stjohnbuilds/writer-companion/releases/latest. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. Choose Updates on 0.1.7 or Settings → Updates from 0.1.8. When a newer version is available tap Update. The app downloads the signed package and asks Android to install it. Android may require installation permission for this source. Grant microphone access when starting dictation. Stop dictation releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
 
-The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. The app contains no model credentials or cloud authorization. First use requires room for the 186 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
+The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. No credentials ship in the installer. First use requires room for the 186 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
 
 ## Build
 
@@ -24,7 +24,10 @@ One Android application, one signed package, one draft store. The tree follows r
       KeyVault.kt              Android Keystore AES-GCM and atomic private ciphertext file
       Updates.kt               in-app download progress and Android installer handoff
       ReleaseSource.kt         version, allowed hosts, size, digest, app and certificate checks
-      Drafts.kt                Writer state owner, selection, edit and undo, ordered persistence
+      Drafts.kt                Writer state owner, current input, speech completion and send lifecycle
+      Composer.kt              bounded message box, recording and send controls
+      Settings.kt              model picker, theme and management controls
+      OpenRouter.kt            model profiles, context limit and validated stream
       Notebook.kt              private SQLite records and schema migrations
       speech/
         SpeechSession.kt       one link from Writer to speech, session lifetime and failure reporting
@@ -59,9 +62,11 @@ Rule is: release only on request. Keep personal names, local paths, corresponden
 
 ### Conversation and model boundary
 
-The saved chat selects project, optional book, source permissions, current location and revision. Assemble shared writing rules, project rules, eligible extracts and current request on each turn. A new selection must never silently reuse unrelated text. Only use linked books when explicitly requested and permitted. Keep cloud versus local visible. Switching a profile changes address, model, protected credential and capability budget, never manuscript authority. A cloud request must respect the user's approval for the specific material. No automatic rerouting. OpenRouter endpoint https://openrouter.ai/api/v1 with @preset/writer-companion. Confirm the expected Qwen model and privacy choices before sending. Keep instructions in the application. The preset and key are independent. No provider connection ships in 0.1.5.
+Future book-aware chat selects project, optional book, source permissions, current location and revision. Assemble shared writing rules, project rules, eligible extracts and current request on each turn. A new selection must never silently reuse unrelated text. Only use linked books when explicitly requested and permitted. Keep cloud versus local visible. Switching a profile changes address, model, protected credential and capability budget, never manuscript authority. A cloud request must respect the user's approval for the specific material. No automatic rerouting. OpenRouter endpoint https://openrouter.ai/api/v1 with @preset/writer-companion. Confirm the expected Qwen model and privacy choices before sending. Keep instructions in the application. The preset and key are independent. No provider connection ships in 0.1.5.
 
 
-## OpenRouter key in 0.1.6
+## Chat on 0.1.8
 
-Choose Model, paste a standard OpenRouter key and tap Save key. The app checks its format and reads back the encrypted value on the device. It does not check credits or call a provider. Removal only deletes this phone's copy. Keep the original in a password manager. Reinstalling on a different phone needs a fresh paste. The private key entry dialog prevents Android screen capture. Unsaved input is deliberately discarded on recreation. The app has no Internet permission. Do not add a key to code, builds, test fixtures, logs, saved UI state, backups or chat.
+Settings holds the paid OpenRouter model picker, encrypted key, optional Dark mode and Updates. Type or dictate. Stop to review, cancel to restore the text from before recording, or tap the arrow to finish capture and request a reply. Confirm the first cloud send after changing model or key. Test with a harmless greeting before sending writing. There is no document access. Protect unpublished material according to the service terms.
+
+The current input survives interruption in the existing private database. No draft browser. Previous records remain untouched and only the latest input is shown. The latest 100 completed exchanges are displayed. Clear conversation removes all completed exchanges on this phone after confirmation. A request uses at most eight consecutive prior exchanges with the same route and key session, capped at 16000 characters. Replacing the key or changing the route never forwards other routes' history. Do not paste keys into the chat. No automatic retries. A stopped or interrupted request may already have incurred usage. Incomplete replies are temporary and never sent as history.

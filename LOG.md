@@ -48,3 +48,9 @@ Public latest v0.1.7 verified by signed-out metadata and download response. Writ
 Rule is: when changing networks, keep the same verified local service and preserve unsent text. Recorded LAN and tailnet failover checks in TODO. No automatic resend or cloud fallback. No network switching implemented in this release.
 
 Android emulator with the new updater built at version code 6 fetched public 0.1.7 in-app, displayed progress, reached Android source permission, returned to Update, installed and reopened with the test draft intact. Updates then reported current. This simulation exercises the new updater, which was absent in the original 0.1.6. Physical device installation and recovery from denied permission remain unverified.
+
+## 13 December 2026 — 0.1.8 single conversation
+
+Rule is: keep speech and typed input in the same bounded composer. Preserve the original light palette and icon. Reviewed the mobile reference and https://developer.android.com/develop/ui/compose/components/switch for a saved Settings toggle. Fixed the hidden caret under a short keyboard window with native line limits. Writer owns input through reply completion. Notebook migration adds exchanges without deleting existing input. Key changes reset consent and context. Only explicit sends reach the selected OpenRouter route.
+
+Checked ten unit tests, signing, alignment, permissions and package scan. Installed over 0.1.7 on an emulator with existing input. Checked recording start, cancellation, model and theme persistence, missing key, update error and retry. Inspected tall, narrow and wide windows. Separate disposable mock provider verified streaming, interruption, retry and conversation restart. Real paid provider response, account-specific preset behaviour, physical keyboard and Fold testing remain open.

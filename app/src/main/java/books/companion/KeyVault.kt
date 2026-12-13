@@ -13,8 +13,12 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal fun validKey(value: String) = Regex("sk-or-v1-[a-fA-F0-9]{64}").matches(value)
 
-// Only called from the model settings worker. Neither the key nor ciphertext belongs in drafts.
+// Access only on background workers. Neither the key nor ciphertext belongs in drafts.
 internal class KeyVault(app: Application) {
+    private val prefs = app.getSharedPreferences("chat", 0)
+    private fun resetContext() {
+        check(prefs.edit().putString("account", java.util.UUID.randomUUID().toString()).remove("approved").commit())
+    }
     private val file = AtomicFile(File(app.noBackupFilesDir, "openrouter.v1"))
     private val alias = "writer.openrouter.v1"
     private val store get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -44,6 +48,7 @@ internal class KeyVault(app: Application) {
         check(encoder.iv.size == 12)
         val plain = value.encodeToByteArray()
         val encrypted = try { encoder.doFinal(plain) } finally { plain.fill(0) }
+        resetContext()
         val out = file.startWrite()
         try {
             out.write(encoder.iv)
@@ -56,6 +61,7 @@ internal class KeyVault(app: Application) {
         check(read() == value)
     }
     fun remove() {
+        resetContext()
         store.deleteEntry(alias)
         file.delete()
         check(!file.baseFile.exists())
