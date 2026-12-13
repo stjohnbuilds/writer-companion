@@ -27,3 +27,7 @@ References inspected before implementation. Firefox Android sends users to an ex
 0.1.5 emulator saw a retained draft after update, visible installed version, keyboard dismissal, Cancel and back, and a disabled Updates button during recording. Inspected normal, narrow and short windows. Short dialog scrolls. Narrow header hides the title instead of clipping it. Chrome first launch handled browser handoff on the emulator, no authenticated mobile download or absent-browser test. No permissions added. W2 long dictation, phone upgrade and automatic comparison remain open.
 
 Verified 0.1.5 was latest on private GitHub with one APK matching local SHA-256 and size. Emulator stayed in listening mode for over a minute with no audio, then returned to the draft on pause. No automatic update detection. Prepared a test-only six-tab partial Docs response. Validated unique nested IDs, repeated titles and UTF-16 offsets during generation. No actual Docs request, targeting implementation or live reconciliation test yet.
+
+## 13 December 2026 — Provider preparation
+
+Recorded project and series selection per conversation and optional book. Configured a single-model OpenRouter preset with provider data collection denied and zero retention requested. Catalogue checks only. Android credential entry and live model comparison pending. No manuscript or diagnostic text sent.

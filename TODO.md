@@ -1,3 +1,11 @@
+## 13 December 2026 — Project-aware chats and model selection · open
+
+Rule is: each conversation owns one selected project and an optional book. A series can be selected on its own. Standalone projects need no series. The writing rules, selection, sources and action checks belong to the app across provider changes. Keep service credentials separate and outside Git.
+- DONE — observed OpenRouter preset @preset/writer-companion for qwen/qwen4-35b-a3b. Requested no data collection and zero retention. Catalogue shows eligible zero-retention routes. No live inference tested. Recheck README.
+- OPEN — add a protected connection screen for OpenRouter first. Confirm consent before sending sample text. Test a synthetic prompt with no Drive material, denied access, missing credits, retention restrictions and timeouts. Test the local profile later with its own address, credentials, model identifier and context budget. Never fall back to cloud on local failure. Recheck source goals.
+- OPEN — test project picker and scope on new, resumed and switched chats. Confirm series-only context uses shared material, book context includes authorized series sources plus the selected book, and unrelated projects cannot leak through search, history, caches or summaries. Preserve original chat when moving to another project. Recheck goals.
+- OPEN — repeat the same synthetic actions across both models. Refuse ambiguous location or unsupported response. Preserve original wording and red bracketed additions. Recheck W3 and W4 access gates and ask before closing.
+
 ## 13 December 2026 — Private updates · open
 
 Rule is: use GitHub Releases first and preserve the option to migrate to Play with the existing signing key, application ID and increasing version codes. No change to manuscript access. Actual Fold startup and short dictation confirmed by owner. Longer W2 trial remains open.
