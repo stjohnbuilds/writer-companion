@@ -1,0 +1,9 @@
+## 13 December 2026 — Open speech trial
+
+Rule is: test real phone dictation before connecting services. The shared acceptance plan is W1–W10 in the Author Dashboard handover. This checkout owns the independent installed companion only.
+- DONE — Android build, offline model, editable local drafts, copy and confirmed deletion, private signing, adaptive layouts and emulator install-over. See LOG for limits. Recheck README and RULES.
+- IN PROGRESS — W2 physical phone trial. Recheck source goals. Compare the recorder and speech engines using the same script, names and pauses of 2 to 120 seconds. Run 30 minutes with Docs focus, folding, calls, denied permission, manual changes, previous draft and last-word checks. Measure heat, battery and omissions. Test the actual speaker before picking a model. No destructive correction based on an approximate match.
+- OPEN — verify a recoverable signing key backup with the account holder before relying on another build computer. Keep the key out of source control. Verify a signed update and separately test draft recovery before switching phones. Recheck source goals.
+- WAITING — W1 recovered workflow evidence, permissions for cleanup and approved reference files. Preserve supplied words and distinguish rereading from placement. Recheck source goals.
+- OPEN after W2 — W3 separate Google authorization and disposable multi-tab tests. W4 private host identity, model identifier and provider contract, no public endpoint. Keep tokens and document permissions outside language output. Verify loss of connectivity and unclear outcomes. Recheck source goals.
+- OPEN later — W5–W10 chat, navigation, retrieval, writing safeguards, verified Drive recovery and device tests. No production writes before separate approval. Recheck source goals and ask before closure.

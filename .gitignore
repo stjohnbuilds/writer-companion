@@ -1,0 +1,16 @@
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+*.log
+.gradle/
+.kotlin/
+build/
+.idea/
+local.properties
+*.jks
+*.keystore
+*.apk
+.DS_Store
+app/src/main/assets/english/
+app/src/debug/assets/check.pcm

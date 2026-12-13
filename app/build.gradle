@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+def signingHome = new File(System.getProperty('user.home'), 'Library/Application Support/WriterCompanion/Signing')
+android {
+    namespace 'books.companion'
+    compileSdk = 36
+    defaultConfig {
+        applicationId 'com.stjohnbuilds.writercompanion'
+        minSdk 29
+        targetSdk 36
+        versionCode = providers.gradleProperty('buildNumber').getOrElse('3').toInteger()
+        versionName = '0.1.' + providers.gradleProperty('buildNumber').getOrElse('3')
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    signingConfigs {
+        if (new File(signingHome, 'upload.p12').exists()) {
+            personal {
+                storeFile new File(signingHome, 'upload.p12')
+                storePassword new File(signingHome, 'pass').text.trim()
+                keyAlias 'writer'
+                keyPassword storePassword
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".testbench" }
+        release {
+            if (signingConfigs.findByName('personal')) signingConfig signingConfigs.personal
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { compose true }
+}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2025.12.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.activity:activity-compose:1.11.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4'
+    implementation('ai.moonshine:moonshine-voice:0.1.6') {
+        exclude group: 'androidx.work', module: 'work-runtime'
+    }
+    testImplementation 'junit:junit:4.13.2'
+}
