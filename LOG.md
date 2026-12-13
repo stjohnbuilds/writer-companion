@@ -70,3 +70,5 @@ Rule is: keep submitted instructions distinct from the editable message and acco
 Rule is: save each input in its originating chat. Only the matching answer can update a sent row. Notebook v3 assigns existing conversation rows to the latest input and indexes by chat and sequence. Writer runs explicit requests in order. No automatic restart after interruption. Existing key management is reached through Connections. No changes to speech recognition or signing identity.
 
 Verified signed upgrade from 0.1.8 with unsent input, normal and narrow layout, drawer settings and recording on the emulator. Separate disposable test provider verified synthetic v2 migration, three ordered sends with fourth input preserved across chat changes, stop during recording and forced restart without replay. Real hosted follow-ups on a Fold remain unverified.
+
+Public latest v0.1.9 verified without sign-in, 186571897 bytes. SHA256 2e7c4a1f9b458a2fc0dcfbee4ea5db5c17d11a44129e78e8b667fcbdda962216. Replaced local Drive installer, remote Drive sync unverified. Retired previous installer asset.
