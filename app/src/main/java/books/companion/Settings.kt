@@ -58,9 +58,8 @@ internal fun ModelPicker(vm: Writer) {
 
 @Composable
 internal fun NavigationRow(label: String, detail: String = "", enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary),
+    OutlinedButton(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) .80f else .3f)),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
         Column(Modifier.weight(1f)) {

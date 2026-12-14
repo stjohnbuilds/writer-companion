@@ -97,7 +97,7 @@ internal class ChatTransport(private val hosted: KeyVault, private val local: Ke
     override suspend fun reply(model: Route, history: List<Exchange>, question: String,
                                publish: (String) -> Unit): String = withContext(Dispatchers.IO) {
         val profile = if (model == Route.Local) {
-            try { local.read()?.let(LocalProfile::parse) } catch (_: Exception) { null }
+            try { local.read()?.let(LocalServers::parse)?.active } catch (_: Exception) { null }
                 ?: throw ChatError("Set up Local in Settings → Connections.")
         } else null
         val key = profile?.token ?: (try { hosted.read() } catch (_: Exception) { null }

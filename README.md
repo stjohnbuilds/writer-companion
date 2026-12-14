@@ -1,12 +1,12 @@
 # Writer Companion
 
-Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit hosted or private sends. Existing Writer is independent. Code at ~/Dev/writer-companion. No manuscript access in this stage.
+Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit hosted or private sends. Existing Writer is independent. Code at ~/Dev/writer-companion. An explicitly selected document can be previewed on the phone. Chat cannot read or change it.
 
 ## Install and update
 
 Open https://github.com/stjohnbuilds/writer-companion/releases/latest. Choose Writer-Companion.apk under Assets on an ARM64 Android phone running Android 10 or later. Install or update in place. Do not uninstall to update, since local drafts would be lost. Choose Updates on 0.1.7 or Settings → Updates from 0.1.8. When a newer version is available tap Update. The app downloads the signed package and asks Android to install it. Android may require installation permission for this source. Grant microphone access when starting dictation. Stop dictation releases the microphone and finishes the latest words. Speech appends at the end of the active draft. Review before copying. Save important work separately in Drive.
 
-The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. No credentials ship in the installer. First use requires room for the 186 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
+The app uses its own Android sandbox, a private notebook.db database and a model extracted under noBackupFilesDir. No recording is deliberately stored. No credentials ship in the installer. First use requires room for the 188 MB installer, the application and roughly 143 MB of extracted model files. Drafts do not automatically follow a phone change.
 
 ## Build
 
@@ -28,6 +28,8 @@ One Android application, one signed package, one draft store. The tree follows r
       Composer.kt              bounded message box, recording and send controls
       ChatDrawer.kt            new chat and recent chat selection
       Settings.kt              chat model menu, theme and navigation controls
+      GoogleDocuments.kt       per-chat selection, permission flow and preview
+      DocsGateway.kt           document reads and isolated formatting test
       LocalProfile.kt          private HTTPS address validation and model discovery
       OpenRouter.kt            model profiles, context limit and validated stream
       Notebook.kt              private SQLite records and schema migrations
@@ -75,8 +77,12 @@ The current input survives interruption in the existing private database. No dra
 
 Each deliberate Send saves the submitted text and clears only its own input in one transaction. Keep typing or dictating while a reply arrives. New messages wait in order. A running request uses only earlier completed messages in the same chat and credential scope. Stop reply interrupts generation independently of the microphone. Stop or failure holds subsequent requests in that chat as unsent. Interrupted messages remain visible and can be returned to an empty composer with Edit message. Nothing automatically replays after restart. These are chat requests only. No document editing or attachment uploads.
 
-## 0.1.10 connections
+## 0.1.11 connections
 
-Tap the arrow beside Settings for a hosted model. Open Settings → Connections → OpenRouter for the key and model choices. Existing keys stay in their original encrypted file. Local has a separate encrypted profile, separate context and one selected model, so the arrow disappears when Local is active. Switching connections requires explicit selection. No automatic fallback.
+Tap the arrow beside Settings for a hosted model. Open Settings → Connections → OpenRouter for the key and model choices. Existing keys stay in their original encrypted file. Local has an encrypted list of named profiles, separate context and one selected model, so the arrow disappears when Local is active. Switching connections requires explicit selection. No automatic fallback.
 
 Use a private OpenAI-compatible HTTPS endpoint with a certificate trusted by Android. Enter the root URL or /v1, the local server key if required, and an exact model ID. Find models queries /v1/models without sending chat. Save connection stores the details without proving reachability. Choose Use Local and send a harmless test. Edit requires re-entry of an existing local key so changing the address cannot forward the saved key. Local chat expects a streamed /v1/chat/completions response identifying the requested model. No plain HTTP, redirects, automatic VPN activation or network switching. On launch the app removes its cached installer only when the same package is already installed at that version or later.
+
+Settings → Connections → Google Docs offers a single selected file per chat. Choose document previews the opening of each tab. Refresh after external edits. Create test document makes a new file in Drive with a nested Chapter 1. Check its blue sentence and red bracketed note. Undo test text only works on the verified revision. It leaves the file in Drive.
+
+Each chat displays up to 100 exchanges. A request includes up to eight recent completed exchanges within 16,000 characters, stopping at a model or account change. No automatic summaries. Add each private address separately under Local and use the dropdown to switch manually.

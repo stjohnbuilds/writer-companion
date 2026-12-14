@@ -4,6 +4,7 @@ import java.net.URI
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONObject
+import org.json.JSONArray
 
 internal fun privateBase(input: String): String? {
     val address = input.trim().trimEnd('/')
@@ -20,17 +21,24 @@ internal fun privateBase(input: String): String? {
     return "https://" + uri.rawAuthority + "/v1"
 }
 
-internal class LocalProfile(val base: String, val model: String, val token: String) {
+internal class LocalProfile(val base: String, val model: String, val token: String,
+                            val name: String = model, val uid: String = "original") {
+    val network get(): String {
+        val host = URI(base).host.lowercase()
+        return if (host.endsWith(".ts.net") || (host.startsWith("100.") &&
+            host.split('.')[1].toIntOrNull() in 64..127)) "Tailscale" else "Network"
+    }
     init {
+        require(name.isNotBlank() && name.length <= 512 && uid.isNotBlank())
         require(privateBase(base) == base)
         require(model.isNotBlank() && model.length <= 512 && model.none { it.isISOControl() })
         require(token.length <= 2048 && token.all { it.code in 33..126 } && !token.startsWith("sk-or-"))
     }
-    fun encode(): String = JSONObject().put("base",base).put("model",model).put("token",token).toString()
+    fun encode(): String = JSONObject().put("base",base).put("model",model).put("token",token).put("name",name).put("uid",uid).toString()
 
     companion object {
         fun parse(value: String): LocalProfile = JSONObject(value).let {
-            LocalProfile(it.getString("base"), it.getString("model"), it.getString("token"))
+            LocalProfile(it.getString("base"), it.getString("model"), it.getString("token"),it.optString("name",it.getString("model")),it.optString("uid","original"))
         }
     }
 }
@@ -50,4 +58,30 @@ internal fun discoverModels(base: String, key: String): List<String> {
         return (0 until data.length()).map { data.getJSONObject(it).getString("id") }
             .filter { it.isNotBlank() && it.length <= 512 && it.none(Char::isISOControl) }.distinct()
     } finally { conn.disconnect() }
+}
+
+internal class LocalServers(val profiles: List<LocalProfile> = emptyList(), val activeId: String = "") {
+    val active get() = profiles.singleOrNull { it.uid == activeId }
+    init {
+        require(profiles.map { it.uid }.distinct().size == profiles.size)
+        require(activeId.isEmpty() || active != null)
+    }
+    fun save(profile: LocalProfile): LocalServers {
+        val next = if (profiles.any { it.uid == profile.uid }) profiles.map {
+            if (it.uid == profile.uid) profile else it
+        } else profiles + profile
+        return LocalServers(next, if (profiles.isEmpty()) profile.uid else activeId)
+    }
+    fun remove(id: String) = LocalServers(profiles.filterNot { it.uid == id }, if (activeId == id) "" else activeId)
+    fun select(id: String) = LocalServers(profiles,id)
+    fun encode(): String = JSONObject().put("profiles",JSONArray(profiles.map { JSONObject(it.encode()) }))
+        .put("active",activeId).toString()
+    companion object {
+        fun parse(value: String): LocalServers {
+            val obj = JSONObject(value)
+            val list = obj.optJSONArray("profiles") ?: return LocalServers().save(LocalProfile.parse(value))
+            return LocalServers((0 until list.length()).map { LocalProfile.parse(list.getJSONObject(it).toString()) },
+                obj.getString("active"))
+        }
+    }
 }

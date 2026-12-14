@@ -22,4 +22,15 @@ class LocalTest {
         assertFalse(body.has("preset"))
         assertFalse(body.has("provider"))
     }
+    @Test fun migrateAndSwitchExplicitly() {
+        val old = LocalServers.parse("""{"base":"https://example.local/v1","model":"first","token":"sample"}""")
+        val alternate = LocalProfile("https://100.64.0.1/v1","second","","Remote","b")
+        val both = old.save(alternate)
+        assertEquals("Network",both.active?.network)
+        val restored = LocalServers.parse(both.select("b").encode())
+        assertEquals("Tailscale",restored.active?.network)
+        assertEquals("sample",restored.select("original").active?.token)
+        assertNull(restored.remove("b").active)
+        assertTrue(runCatching { restored.select("unknown") }.isFailure)
+    }
 }

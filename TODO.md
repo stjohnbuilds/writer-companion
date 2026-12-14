@@ -1,3 +1,12 @@
+## 13 December 2026 — Google Docs first · open
+Rule is: keep hosted chat available. Defer automatic network switching. No manuscript writes or model access to selected documents during the first integration.
+- DONE — reviewed W3, selected-file backup precedent and signing registration. Read Google's Android picker at https://developers.google.com/workspace/drive/picker/guides/desktop-mobile-picker and tab and revision guidance below. Use one selected native document. Confirm cancellation, account and scope, nested chapters and permission loss. Recheck W3.
+- 80% — add Google Docs to Connections. Preview chosen tabs read-only. Write only fixed synthetic text to a newly created test file. Verify exact words, styles, ID, revision, preservation, no repeated action and guarded undo. Check installed phone separately. Recheck W3.
+- 90% — follow https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/ for add, edit, list and explicit use. Replace dark filled navigation with rounded purple outlines. Preserve existing local profile and encrypted keys. Support multiple named endpoints, explicit choice, scroll, cancellation and removal. Manual network and Tailscale first, no silent fallback. Check restart, long lists and narrow screens. Recheck W4.
+- DONE — signed upgrade over 0.1.10 on emulator. Two synthetic connections, narrow selection and restart checked. Google access interrupted by emulator network. Recheck W3.
+- OPEN — physical selected file and new sample test, live private address and long list check. Recheck W3 and W4.
+- OPEN — later consider a per-request research model and bounded session summary. Keep source text, explicit corrections and rules separate. Test over thousands of messages, including model boundaries and repeated excerpts before permitting any edits. Keep the plan open for review.
+
 ## 13 December 2026 — 0.1.9 · open
 Rule is: keep only New chat, Recent chats and top-right Settings in the drawer. The message box and speech remain available during replies.
 - DONE — inspected Android drawer screenshots and documented chat controls below. Tested drawer, chat migration, message order, independent microphone and reply stop, inactive conversations, restart and retained input on an emulator. Simulated network replies. No live token use in development.

@@ -16,7 +16,7 @@ internal fun validKey(value: String) = Regex("sk-or-v1-[a-fA-F0-9]{64}").matches
 // Access only on background workers. Neither the key nor ciphertext belongs in drafts.
 internal class KeyVault(app: Application, private val local: Boolean = false) {
     private val name = if (local) "local.v1" else "openrouter.v1"
-    private fun accepts(value: String) = if (local) runCatching { LocalProfile.parse(value) }.isSuccess else validKey(value)
+    private fun accepts(value: String) = if (local) runCatching { LocalServers.parse(value) }.isSuccess else validKey(value)
     private val prefs = app.getSharedPreferences("chat", 0)
     private fun resetContext() {
         check(prefs.edit().putString(if (local) "localAccount" else "account", java.util.UUID.randomUUID().toString()).remove("approved").commit())
