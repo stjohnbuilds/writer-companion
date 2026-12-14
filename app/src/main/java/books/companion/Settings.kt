@@ -18,18 +18,24 @@ internal fun Settings(vm: Writer, close: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ConnectionsButton(vm)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
+                UpdatesButton(!vm.sending)
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(vm.darkMode, role = Role.Switch,
                     onValueChange = vm::changeTheme).padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Dark mode", Modifier.weight(1f))
                     Switch(checked = vm.darkMode, onCheckedChange = null)
                 }
-                UpdatesButton(!vm.sending)
                 if (vm.history.isNotEmpty()) {
                     TextButton(onClick = { clearing = true }, enabled = vm.canSwitch && !vm.sending) { Text("Clear conversation") }
                 }
             }
+        }, dismissButton = {
+            Text("Version " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
         }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
         title = { Text("Clear conversation?") },

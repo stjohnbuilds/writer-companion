@@ -25,7 +25,8 @@ class DocsTest {
     }
 
     @Test fun bothColoursAndExactWordingRequired() {
-        val batch = proofInsert("target")
+        val transcript = "Test 🌱\n" + "line ".repeat(2000) + "end"
+        val batch = proofInsert("target",transcript)
         val words = batch.getJSONObject(0).getJSONObject("insertText").getString("text")
         val runs = (1..2).map {
             val style = batch.getJSONObject(it).getJSONObject("updateTextStyle")
@@ -34,24 +35,24 @@ class DocsTest {
             val part = words.substring(range.getInt("startIndex")-1,range.getInt("endIndex")-1)
             JSONObject().put("content",part).put("textStyle",style.getJSONObject("textStyle"))
         }
-        val sample = Chapter("target","Test",words+"\n",runs)
-        assertTrue(verifiedSample(sample))
-        assertFalse(verifiedSample(sample.copy(text=words.replace("[","")+"\n")))
+        val sample = Chapter("target","Test",words+"\n",listOf(runs[0],JSONObject().put("content"," "),runs[1],JSONObject().put("content","\n")))
+        assertTrue(verifiedSample(sample, transcript))
+        assertFalse(verifiedSample(sample.copy(text=words.replace("[","")+"\n"), transcript))
         runs[1].put("textStyle",runs[0].getJSONObject("textStyle"))
-        assertFalse(verifiedSample(sample))
+        assertFalse(verifiedSample(sample, transcript))
     }
 
     @Test fun resumeOnlyTheOriginalBlankSample() {
         fun doc(text: String) = JSONObject().put("title",SAMPLE_TITLE)
             .put("tabs",JSONArray().put(tab("t.0",text)))
-        assertEquals("t.0",sampleTarget(doc("\n")).id)
+        assertEquals("t.0",sampleTarget(doc("\n"),"example").id)
         val extra = doc("\n")
         extra.getJSONArray("tabs").put(tab("t.1","\n"))
         val table = doc("\n")
         table.getJSONArray("tabs").getJSONObject(0).getJSONObject("documentTab")
             .getJSONObject("body").getJSONArray("content").put(JSONObject().put("table",JSONObject()))
         for (changed in listOf(extra,table,doc("Edit\n"),doc("\n").put("title","Renamed"))) {
-            assertTrue(runCatching { sampleTarget(changed) }.exceptionOrNull() is DocsProblem)
+            assertTrue(runCatching { sampleTarget(changed,"example") }.exceptionOrNull() is DocsProblem)
         }
     }
 }

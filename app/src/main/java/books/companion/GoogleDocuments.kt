@@ -10,6 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -28,6 +34,7 @@ internal data class Preview(val title: String, val chapters: List<Pair<String,St
 internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("documents",0)
     private var action: DocAction? = null
+    private var pendingText = ""
     private var chat = ""
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf(""); private set
@@ -55,8 +62,12 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
         reversible = false
         notice = ""
     }
-    fun begin(next: DocAction): AuthorizationRequest {
+    fun begin(next: DocAction, transcript: String): AuthorizationRequest {
         check(!busy && chat.isNotEmpty())
+        if (next == DocAction.Resume) {
+            require(transcript.isNotBlank() && test.isNotBlank() && !reversible)
+            pendingText = transcript
+        }
         action = next
         busy = true
         notice = ""
@@ -71,12 +82,15 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
     }
     fun abort(text: String) {
         action = null
+        pendingText = ""
         busy = false
         notice = text
     }
     fun finish(result: AuthorizationResult) {
         val task = action ?: return
         action = null
+        val transcript = pendingText
+        pendingText = ""
         val token = result.accessToken
         if (token.isNullOrBlank() || DOC_SCOPE !in result.grantedScopes) return abort("Google access wasn’t granted.")
         val picked = result.tokenResponseParams?.getString("picked_file_ids").orEmpty()
@@ -105,11 +119,11 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
                     val id = test
                     check(id.isNotEmpty() && id != linked)
                     if (task == DocAction.Resume) {
-                        val doc = withContext(Dispatchers.IO) { api.finishSample(id) }
+                        val doc = withContext(Dispatchers.IO) { api.finishSample(id, transcript) }
                         val tab = chapters(doc).single().id
                         prefs.edit().putString("tab",tab).putString("revision",doc.getString("revisionId")).apply()
                         reversible = true
-                        notice = "Google Docs saved the blue sentence and red note. Both colours checked."
+                        notice = "Saved in Google Docs. Your words and both colours match."
                     } else {
                         val doc = withContext(Dispatchers.IO) {
                             api.undoSample(id,prefs.getString("tab","").orEmpty(),
@@ -132,7 +146,33 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Unit) {
+internal fun SampleSend(vm: Writer, state: DocumentAccess) {
+    var review by rememberSaveable { mutableStateOf(false) }
+    val text = vm.active.text
+    if (state.test.isNotEmpty() && !state.reversible && !vm.busy && text.isNotBlank()) {
+        OutlinedButton(onClick = {
+            state.enter(vm.active.id)
+            state.abort("")
+            review = true
+        }, enabled = vm.canSwitch && !state.busy) { Text("Send to test Doc") }
+    }
+    if (review) {
+        val close = { if (!state.busy) review = false }
+        Dialog(onDismissRequest = close, properties = DialogProperties(
+            securePolicy = SecureFlagPolicy.SecureOn, dismissOnClickOutside = false)) {
+            Surface(shape = MaterialTheme.shapes.extraLarge) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Google Docs",style = MaterialTheme.typography.titleLarge)
+                    GoogleDocuments(vm.active.id, state, close, text)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Unit, transcript: String? = null) {
     val activity = LocalActivity.current as ComponentActivity
     LaunchedEffect(chat, state.busy) { state.enter(chat) }
     val client = remember(activity) { Identity.getAuthorizationClient(activity) }
@@ -145,7 +185,7 @@ internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Un
     fun authorize(action: DocAction) {
         if (state.busy) return
         try {
-            client.authorize(state.begin(action)).addOnSuccessListener { result ->
+            client.authorize(state.begin(action, transcript.orEmpty())).addOnSuccessListener { result ->
                 try {
                     if (result.hasResolution()) launcher.launch(IntentSenderRequest.Builder(requireNotNull(result.pendingIntent)).build())
                     else state.finish(result)
@@ -159,20 +199,28 @@ internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Un
     }
     if (state.busy) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text("Checking with Google…")
+        Text(if (transcript == null) "Checking with Google…" else "Checking the test document…")
         return
     }
     if (state.notice.isNotEmpty()) Text(state.notice)
-    if (state.test.isNotEmpty()) {
-        if (state.reversible) {
-            NavigationRow("View sample in Google Docs") { open(state.test) }
-            TextButton(onClick = { authorize(DocAction.Undo) }) { Text("Remove sample text") }
-        } else {
-            Text("The previous setup stopped early. Retry to add a blue sentence and a red note to the empty formatting test file. The app checks both colours automatically.")
-            NavigationRow("Retry setup") { authorize(DocAction.Resume) }
-        }
-        TextButton(onClick = state::forgetTest) { Text(if (state.reversible) "Done" else "Skip setup") }
+    if (transcript != null && state.test.isEmpty()) {
+        TextButton(onClick = back) { Text("Close") }
+        return
+    }
+    if (state.reversible) {
+        NavigationRow("Open in Google Docs") { open(state.test) }
+        TextButton(onClick = { authorize(DocAction.Undo) }) { Text("Remove sample text") }
+        TextButton(onClick = { state.forgetTest(); if (transcript != null) back() }) { Text("Done") }
+        if (transcript != null) return
         HorizontalDivider()
+    } else if (transcript != null) {
+        Text("Send these words in blue to the empty formatting test file? A red [Check the timeline.] note will follow. This skips the chat model.")
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
+            Text(transcript, Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(12.dp))
+        }
+        Button(onClick = { authorize(DocAction.Resume) }, enabled = transcript.isNotBlank()) { Text("Send to Google Docs") }
+        TextButton(onClick = back) { Text("Cancel") }
+        return
     }
     Text("Choose a Google Doc to preview in this chat. The model can’t see it.")
     NavigationRow(if (state.linked.isEmpty()) "Choose document" else "Change document") { authorize(DocAction.Pick) }

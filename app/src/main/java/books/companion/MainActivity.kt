@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WriterScreen(vm: Writer) {
     val activity = LocalActivity.current as ComponentActivity
+    val documents = remember(activity) { androidx.lifecycle.ViewModelProvider(activity)[DocumentAccess::class.java] }
     val focus = LocalFocusManager.current
     var settings by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -137,6 +138,7 @@ private fun WriterScreen(vm: Writer) {
                     if (vm.currentReply != null) {
                         TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
                     }
+                    key(vm.active.id) { SampleSend(vm, documents) }
                     key(vm.active.id) { Composer(vm, height, onRecord = {
                         focus.clearFocus()
                         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)

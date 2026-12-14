@@ -90,3 +90,6 @@ Reviewed the updated workflow and session workload. Kept private reference data 
 
 ## 13 December 2026 — 0.1.12
 The phone created an empty document. Tab metadata belongs under tabProperties, confirmed against the discovery schema. Updated the common reader and corrected synthetic fixtures. Removed sample creation and manual checks. Recover only a saved original empty sample on explicit retry with revision guard and automatic readback. Single shared nib geometry with centered slit and adaptive launcher. Verified unit tests, lint, signature, package and emulator upgrade retaining input. Inspected launcher and header, checked normal and narrow retry and skip with synthetic preferences. Live account and colour check pending.
+
+## 13 December 2026 — 0.1.13
+Combined the unpublished intermediate patch with an explicit send of reviewed composer text to the previously created sample. Normal chat remains separate. Verified upgrade from 0.1.11, retained input and Settings footer at normal and narrow widths. Synthetic sample preferences exercised review, resize, cancellation and Google network failure. Unit tests covered nested tabs and 2,000 words including Unicode and a paragraph break. Signed-in testing still needed.
