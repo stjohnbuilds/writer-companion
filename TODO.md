@@ -164,3 +164,10 @@ Rule is: a chat retains its chosen book. One normal send should handle a mixed l
 - DONE — phone reported the sample sentence and bracketed note appeared. The one-use test retired its own access on completion. This is separate from a persistent chat destination.
 - OPEN — before further product work compare the selected runtime on synthetic mixed requests and representative private examples locally. Check instructions and target selection separately. Fail closed on ambiguities, missed commands or invented wording. Recheck W6 and W8.
 - OPEN — persist per-chat book and resume anchor independently of temporary destinations. Preserve scope through queue and restart. Separate correction of uncommitted text from replacement of existing prose. Validate with repeat sends and rereads before enabling any live changes. Recheck W3, W5 and W8.
+
+## 13 December 2026 — repeatability study · open
+Rule is: measure repeated behaviour on the configured hosted model first. Use synthetic material only. Keep live documents untouched. Count missing actions, false edits, confused targets, inconclusive responses, failures and false alarms separately. Separate baseline, proposed correction, unseen prompts and decision. Recheck W6/W8.
+- DONE — confirm route, funding limit and access. Prepare scored scenarios covering the private case categories with clear and informal spoken variants. Recheck source goals.
+- DONE — repeat each test, review recurrent errors, compare mitigations and holdouts. Record limits and results, including failures. Recheck source goals.
+- DONE — preserve private source transcripts with ordered IDs and separate development and evaluation files. Keep synthetic results separate. Score no live text without independent labels. Recheck source goals.
+- OPEN — finish excerpt labels and remove overlapping takes across splits. Require a verified prior state for historical placement or label the reconstruction. Compare repeated failures on the same context before testing one change per variant. Recheck W6/W8. Keep plan open.
