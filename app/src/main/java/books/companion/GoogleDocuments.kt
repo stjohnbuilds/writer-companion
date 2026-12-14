@@ -22,7 +22,7 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.*
 
-internal enum class DocAction { Pick, Read, Create, Verify, Undo }
+internal enum class DocAction { Pick, Read, Resume, Undo }
 internal data class Preview(val title: String, val chapters: List<Pair<String,String>>)
 
 internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
@@ -66,7 +66,7 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
             builder.setPrompt(AuthorizationRequest.Prompt.CONSENT or AuthorizationRequest.Prompt.SELECT_ACCOUNT)
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES, DOC_MIME)
-        } else if (next == DocAction.Create) builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+        } else if (next == DocAction.Resume) builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
         return builder.build()
     }
     fun abort(text: String) {
@@ -100,48 +100,32 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
                     preview = value
                     notice = "Read successfully. Nothing sent to the model."
                 } else {
-                    val id = if (task == DocAction.Create) {
-                        check(test.isEmpty())
-                        val created = withContext(Dispatchers.IO) { api.create() }
-                        test = created
-                        check(withContext(Dispatchers.IO) {
-                            prefs.edit().putString("test",created).putString("testOwner",owner)
-                                .remove("revision").remove("tab").commit()
-                        })
-                        created
+                    if (owner != prefs.getString("testOwner",null))
+                        throw DocsProblem("Choose the Google account that created the sample.")
+                    val id = test
+                    check(id.isNotEmpty() && id != linked)
+                    if (task == DocAction.Resume) {
+                        val doc = withContext(Dispatchers.IO) { api.finishSample(id) }
+                        val tab = chapters(doc).single().id
+                        prefs.edit().putString("tab",tab).putString("revision",doc.getString("revisionId")).apply()
+                        reversible = true
+                        notice = "Google Docs saved the blue sentence and red note. Both colours checked."
                     } else {
-                        if (owner != prefs.getString("testOwner",null)) throw DocsProblem("Use the account that created this test.")
-                        test
-                    }
-                    val doc = withContext(Dispatchers.IO) {
-                        when (task) {
-                            DocAction.Create -> api.writeSample(id) { tab ->
-                                check(prefs.edit().putString("tab",tab).commit())
-                            }
-                            DocAction.Undo -> api.undoSample(id, prefs.getString("tab","").orEmpty(),
+                        val doc = withContext(Dispatchers.IO) {
+                            api.undoSample(id,prefs.getString("tab","").orEmpty(),
                                 prefs.getString("revision","").orEmpty())
-                            else -> api.read(id)
                         }
+                        if (chapters(doc).singleOrNull()?.text != "\n")
+                            throw DocsProblem("Open the sample in Drive to check whether the text was removed.")
+                        forgetTest()
+                        notice = "Sample text removed. The empty file stays in Drive."
                     }
-                    val tab = prefs.getString("tab","")
-                    val list = chapters(doc)
-                    val sample = list.singleOrNull { it.id == tab }
-                    val verified = list.size == 2 && list.first().text == "\n" && sample != null && verifiedSample(sample)
-                    val revision = doc.getString("revisionId")
-                    if (verified && task == DocAction.Create) {
-                        prefs.edit().putString("revision", revision).apply()
-                    }
-                    reversible = verified && prefs.getString("revision",null) == revision
-                    notice = when {
-                        verified -> "Verified blue text and a red bracketed note in Chapter 1."
-                        task == DocAction.Undo && sample?.text == "\n" -> "Test text removed and checked."
-                        else -> "The sample differs from the expected text. Check the test file."
-                    }
-                    if (!reversible) prefs.edit().remove("revision").apply()
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: DocsProblem) { notice = e.notice }
-            catch (_: Exception) { notice = "Unable to confirm the result. Check Google Drive before trying again." }
+            catch (_: org.json.JSONException) { notice = "Google returned an unexpected document layout. No further changes made." }
+            catch (_: java.io.IOException) { notice = "Lost contact with Google. Reconnect and try again." }
+            catch (_: Exception) { notice = "Couldn’t finish this step. Open the file in Drive to check it." }
             finally { busy = false }
         }
     }
@@ -179,7 +163,18 @@ internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Un
         return
     }
     if (state.notice.isNotEmpty()) Text(state.notice)
-    Text("This chat can preview one chosen document. The model can’t see it.")
+    if (state.test.isNotEmpty()) {
+        if (state.reversible) {
+            NavigationRow("View sample in Google Docs") { open(state.test) }
+            TextButton(onClick = { authorize(DocAction.Undo) }) { Text("Remove sample text") }
+        } else {
+            Text("The previous setup stopped early. Retry to add a blue sentence and a red note to the empty formatting test file. The app checks both colours automatically.")
+            NavigationRow("Retry setup") { authorize(DocAction.Resume) }
+        }
+        TextButton(onClick = state::forgetTest) { Text(if (state.reversible) "Done" else "Skip setup") }
+        HorizontalDivider()
+    }
+    Text("Choose a Google Doc to preview in this chat. The model can’t see it.")
     NavigationRow(if (state.linked.isEmpty()) "Choose document" else "Change document") { authorize(DocAction.Pick) }
     if (state.linked.isNotEmpty()) {
         state.preview?.let { item ->
@@ -201,16 +196,6 @@ internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Un
         TextButton(onClick = { authorize(DocAction.Read) }) { Text("Refresh preview") }
         TextButton(onClick = { open(state.linked) }) { Text("Open in Google Docs") }
         TextButton(onClick = state::unlink) { Text("Unlink from chat") }
-    }
-    HorizontalDivider()
-    if (state.test.isEmpty()) {
-        Text("Create a separate Google Doc to check blue dictation and red notes.")
-        NavigationRow("Create test document") { authorize(DocAction.Create) }
-    } else {
-        TextButton(onClick = { open(state.test) }) { Text("Open test document") }
-        TextButton(onClick = { authorize(DocAction.Verify) }) { Text("Check formatting") }
-        if (state.reversible) TextButton(onClick = { authorize(DocAction.Undo) }) { Text("Undo test text") }
-        TextButton(onClick = state::forgetTest) { Text("Forget test · keep file in Drive") }
     }
     TextButton(onClick = back) { Text("Back") }
 }

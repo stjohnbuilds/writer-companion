@@ -21,7 +21,8 @@ internal fun chapters(doc: JSONObject): List<Chapter> {
     fun visit(tabs: JSONArray, parent: String) {
         for (i in 0 until tabs.length()) {
             val tab = tabs.getJSONObject(i)
-            val name = parent + tab.getString("title")
+            val properties = tab.getJSONObject("tabProperties")
+            val name = parent + properties.getString("title")
             val content = tab.getJSONObject("documentTab").getJSONObject("body").getJSONArray("content")
             val runs = mutableListOf<JSONObject>()
             for (j in 0 until content.length()) {
@@ -30,7 +31,7 @@ internal fun chapters(doc: JSONObject): List<Chapter> {
                     elements.getJSONObject(k).optJSONObject("textRun")?.let { runs.add(it) }
                 }
             }
-            result.add(Chapter(tab.getString("tabId"), name, runs.joinToString("") { it.optString("content") }, runs))
+            result.add(Chapter(properties.getString("tabId"), name, runs.joinToString("") { it.optString("content") }, runs))
             tab.optJSONArray("childTabs")?.let { visit(it, "$name / ") }
         }
     }
@@ -74,6 +75,22 @@ internal fun verifiedSample(chapter: Chapter): Boolean {
 }
 
 internal class DocsProblem(val notice: String): Exception()
+internal const val SAMPLE_TITLE = "Writer Companion · formatting test"
+
+internal fun sampleTarget(doc: JSONObject): Chapter {
+    val changed = DocsProblem("The sample file has changed. Writer Companion won’t edit it.")
+    if (doc.getString("title") != SAMPLE_TITLE) throw changed
+    val chapter = chapters(doc).singleOrNull() ?: throw changed
+    if (verifiedSample(chapter)) return chapter
+    val content = doc.getJSONArray("tabs").getJSONObject(0).getJSONObject("documentTab")
+        .getJSONObject("body").getJSONArray("content")
+    if (chapter.text != "\n" || chapter.runs.size != 1 || content.length() != 2 ||
+        !content.getJSONObject(0).has("sectionBreak") ||
+        content.getJSONObject(1).optJSONObject("paragraph")?.optJSONArray("elements")?.length() != 1)
+        throw changed
+    return chapter
+}
+
 internal class DocsGateway(private val token: String) {
     private val base = "https://docs.googleapis.com/v1/documents"
     private fun call(url: String, body: JSONObject? = null): JSONObject {
@@ -106,29 +123,22 @@ internal class DocsGateway(private val token: String) {
     fun read(id: String): JSONObject = call("$base/${fileId(id)}?includeTabsContent=true")
         .also { check(it.getString("documentId") == id) }
 
-    fun create(): String = fileId(call(base,JSONObject().put("title","Writer Companion · formatting test")).getString("documentId"))
-
     private fun apply(doc: JSONObject, requests: JSONArray): JSONObject {
         val control = JSONObject().put("requiredRevisionId",doc.getString("revisionId"))
         return call("$base/${fileId(doc.getString("documentId"))}:batchUpdate",
             JSONObject().put("writeControl",control).put("requests",requests))
     }
 
-    fun writeSample(createdId: String, rememberTab: (String) -> Unit): JSONObject {
-        val blank = read(createdId)
-        val root = chapters(blank).single()
-        check(root.text == "\n")
-        val props = JSONObject().put("title","Chapter 1").put("parentTabId",root.id)
-        val add = JSONObject().put("addDocumentTab",JSONObject().put("tabProperties",props))
-        val response = apply(blank,JSONArray().put(add))
-        val tab = response.getJSONArray("replies").getJSONObject(0).getJSONObject("addDocumentTab")
-            .getJSONObject("tabProperties").getString("tabId")
-        rememberTab(tab)
-        val prepared = read(createdId)
-        val list = chapters(prepared)
-        check(list.size == 2 && list.all { it.text == "\n" } && list.last().id == tab)
-        apply(prepared,proofInsert(tab))
-        return read(createdId)
+    fun finishSample(id: String): JSONObject {
+        val doc = read(id)
+        val target = sampleTarget(doc)
+        if (verifiedSample(target)) return doc
+        apply(doc, proofInsert(target.id))
+        val updated = read(id)
+        val result = chapters(updated).singleOrNull()
+        if (result == null || target.id != result.id || !verifiedSample(result))
+            throw DocsProblem("The sample was sent, but its words or colours didn’t match. Open it in Drive to review.")
+        return updated
     }
     fun undoSample(id: String, tab: String, revision: String): JSONObject {
         val doc = read(id)

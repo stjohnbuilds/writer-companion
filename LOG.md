@@ -87,3 +87,6 @@ Added selected document preview and isolated formatting test through GoogleDocum
 Verified signed in-place upgrade over 0.1.10 with retained input. Public latest v0.1.11 available without sign-in, 188120999 bytes. SHA256 0cb4c34e6a53bd429cd37f6bd6f06b8de4dbc3fa872724277bf5a3955d3a6ed7. Replaced local Drive installer, remote Drive sync unverified. Retired previous installer asset.
 
 Reviewed the updated workflow and session workload. Kept private reference data outside the release and recorded follow-up checks.
+
+## 13 December 2026 — 0.1.12
+The phone created an empty document. Tab metadata belongs under tabProperties, confirmed against the discovery schema. Updated the common reader and corrected synthetic fixtures. Removed sample creation and manual checks. Recover only a saved original empty sample on explicit retry with revision guard and automatic readback. Single shared nib geometry with centered slit and adaptive launcher. Verified unit tests, lint, signature, package and emulator upgrade retaining input. Inspected launcher and header, checked normal and narrow retry and skip with synthetic preferences. Live account and colour check pending.

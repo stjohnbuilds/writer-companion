@@ -9,8 +9,8 @@ class DocsTest {
     private fun tab(id: String, text: String): JSONObject {
         val element = JSONObject().put("textRun", JSONObject().put("content", text))
         val paragraph = JSONObject().put("paragraph", JSONObject().put("elements",JSONArray().put(element)))
-        val body = JSONObject().put("content", JSONArray().put(paragraph))
-        return JSONObject().put("tabId",id).put("title","Scene")
+        val body = JSONObject().put("content", JSONArray().put(JSONObject().put("sectionBreak",JSONObject())).put(paragraph))
+        return JSONObject().put("tabProperties",JSONObject().put("tabId",id).put("title","Scene"))
             .put("documentTab",JSONObject().put("body",body))
     }
 
@@ -39,5 +39,19 @@ class DocsTest {
         assertFalse(verifiedSample(sample.copy(text=words.replace("[","")+"\n")))
         runs[1].put("textStyle",runs[0].getJSONObject("textStyle"))
         assertFalse(verifiedSample(sample))
+    }
+
+    @Test fun resumeOnlyTheOriginalBlankSample() {
+        fun doc(text: String) = JSONObject().put("title",SAMPLE_TITLE)
+            .put("tabs",JSONArray().put(tab("t.0",text)))
+        assertEquals("t.0",sampleTarget(doc("\n")).id)
+        val extra = doc("\n")
+        extra.getJSONArray("tabs").put(tab("t.1","\n"))
+        val table = doc("\n")
+        table.getJSONArray("tabs").getJSONObject(0).getJSONObject("documentTab")
+            .getJSONObject("body").getJSONArray("content").put(JSONObject().put("table",JSONObject()))
+        for (changed in listOf(extra,table,doc("Edit\n"),doc("\n").put("title","Renamed"))) {
+            assertTrue(runCatching { sampleTarget(changed) }.exceptionOrNull() is DocsProblem)
+        }
     }
 }
