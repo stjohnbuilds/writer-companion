@@ -83,11 +83,12 @@ private fun WriterScreen(vm: Writer) {
         if (vm.busy) activity.window.addFlags(flag)
         onDispose { activity.window.clearFlags(flag) }
     }
+    var picking by remember { mutableStateOf(false) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val openSettings = { focus.clearFocus(); settings = true }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen || vm.canSwitch,
+    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = !picking && (drawer.isOpen || vm.canSwitch),
         drawerContent = {
             ChatDrawer(vm, openSettings) { id ->
                 focus.clearFocus()
@@ -107,8 +108,10 @@ private fun WriterScreen(vm: Writer) {
                     compact -> 18.sp
                     else -> 20.sp
                 }
-                Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)) {
-                    if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(if (compact) 48.dp else 58.dp),
+                val pane = Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)
+                val header = if (compact) 48.dp else 58.dp
+                Column(pane) {
+                    if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(header),
                         verticalAlignment = Alignment.CenterVertically) {
                         Control("Chats", vm.canSwitch) {
                             focus.clearFocus()
@@ -119,7 +122,11 @@ private fun WriterScreen(vm: Writer) {
                         Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = if (narrow) 0.dp else 8.dp))
-                        if (!drawer.isOpen) ModelPicker(vm)
+                        if (!drawer.isOpen && vm.route != Route.Local && Route.entries.count { it != Route.Local } > 1)
+                            Control("Switch model", !vm.sending && !vm.busy) {
+                                focus.clearFocus()
+                                picking = true
+                            }
                         if (!drawer.isOpen) Control("Settings", !vm.busy, openSettings)
                         else Spacer(Modifier.width(48.dp))
                     }
@@ -148,6 +155,7 @@ private fun WriterScreen(vm: Writer) {
                         vm.requestSend()
                     }) }
                 }
+                if (picking) ModelPicker(vm, pane.padding(top = header, end = 48.dp)) { picking = false }
             }
         }
     }

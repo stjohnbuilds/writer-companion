@@ -1,6 +1,12 @@
 package books.companion
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
@@ -45,21 +51,33 @@ internal fun Settings(vm: Writer, close: () -> Unit) {
 }
 
 @Composable
-internal fun ModelPicker(vm: Writer) {
-    if (vm.route == Route.Local) return
-    val options = Route.entries.filterNot { it == Route.Local }
-    if (options.size < 2) return
-    var choosing by remember { mutableStateOf(false) }
-    Box {
-        Control("Switch model", !vm.sending && !vm.busy) { choosing = true }
-        DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
-            Text("OpenRouter · paid", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelMedium)
-            options.forEach { route ->
-                DropdownMenuItem(text = { Text(route.label + "  $" + if (route == vm.route) "  ✓" else "") },
-                    onClick = { vm.choose(route); choosing = false })
+internal fun ModelPicker(vm: Writer, position: Modifier, close: () -> Unit) {
+    // Lay out inside the same pane as the header, even in the right half of split screen.
+    val selected = remember { FocusRequester() }
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() },
+        indication = null, onClickLabel = "Close model list", onClick = close))
+    Box(position, contentAlignment = Alignment.TopEnd) {
+        Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 4.dp,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.widthIn(max = 244.dp).width(IntrinsicSize.Max)
+                .semantics { paneTitle = "Choose model" }
+                .onPreviewKeyEvent {
+                    if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { close(); true } else false
+                }) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+                Text("OpenRouter · paid", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelMedium)
+                Route.entries.filterNot { it == Route.Local }.forEach { route ->
+                    val current = route == vm.route
+                    DropdownMenuItem(text = { Text(route.label + "  $" + if (current) "  ✓" else "") },
+                        modifier = (if (current) Modifier.focusRequester(selected) else Modifier)
+                            .semantics { this.selected = current },
+                        onClick = { vm.choose(route); close() })
+                }
             }
         }
     }
+    LaunchedEffect(Unit) { selected.requestFocus() }
 }
 
 @Composable
