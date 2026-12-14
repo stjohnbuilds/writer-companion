@@ -83,3 +83,5 @@ Verified signed in-place upgrade over 0.1.9 with retained input. Public latest v
 
 ## 13 December 2026 — 0.1.11
 Added selected document preview and isolated formatting test through GoogleDocuments and DocsGateway. Added named private connections through ModelSettings and existing vault. Unit tests, lint, archive, signature and upgrade checks ran. Synthetic emulator retained composer text, accepted microphone retry after denial and stopped recording. Checked normal and narrow connection controls via accessibility and confirmed manual selection survived restart. Google flow returned on cancellation after a network error. Real account, formatting, device audio and private service still require live checks.
+
+Verified signed in-place upgrade over 0.1.10 with retained input. Public latest v0.1.11 available without sign-in, 188120999 bytes. SHA256 0cb4c34e6a53bd429cd37f6bd6f06b8de4dbc3fa872724277bf5a3955d3a6ed7. Replaced local Drive installer, remote Drive sync unverified. Retired previous installer asset.
