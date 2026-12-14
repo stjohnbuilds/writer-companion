@@ -93,3 +93,5 @@ The phone created an empty document. Tab metadata belongs under tabProperties, c
 
 ## 13 December 2026 — 0.1.13
 Combined the unpublished intermediate patch with an explicit send of reviewed composer text to the previously created sample. Normal chat remains separate. Verified upgrade from 0.1.11, retained input and Settings footer at normal and narrow widths. Synthetic sample preferences exercised review, resize, cancellation and Google network failure. Unit tests covered nested tabs and 2,000 words including Unicode and a paragraph break. Signed-in testing still needed.
+
+Verified public latest v0.1.13 and direct download path, 188137947 bytes. SHA256 0fa4943e49d32a7ffb27444cb8eadf110b8d334770377bdcf9854e355865aafa. Retired previous installer. Local Drive copy matches, remote installer sync unverified.
