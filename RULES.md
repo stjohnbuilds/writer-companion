@@ -41,3 +41,5 @@ Rule is: preserve the original cream, plum, serif and pen identity by default. K
 Rule is: separate connection management from quick model selection. Connections and Updates are full-width navigation buttons with chevrons. Settings opens without a model picker. Place the model arrow next to Settings only for connections with multiple configured model choices. Never send hosted credentials to a private endpoint or automatically redirect a local request to a paid service.
 
 Rule is: preview only the file explicitly picked for the active chat. Never include previews in chat requests. Limit formatting tests and undo to a separate newly created file and guard changes by revision. Use explicit private connection choices with no automatic paid fallback.
+
+Rule is: every release announcement includes the version, exact taps, expected result and what to report if it differs. State when no device action is needed.

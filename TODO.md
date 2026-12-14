@@ -128,3 +128,14 @@ Rule is: Connections must list OpenRouter and Local separately. Preserve hosted 
 - DONE — traced Settings, KeyVault, Writer cancellation, streaming disconnect and ReleaseSource cache. Compared the connection hierarchy and address and key fields in https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai/ with https://unsloth.ai/docs/models and https://tailscale.com/docs/features/tailscale-serve. Recheck README and W4.
 - DONE in code — separate provider selection from configuration. Check edit, cancel, remove, secure storage, local model listing, route isolation and no automatic cloud switch. Check narrow window, Back, keyboard and reopening. Recheck W4.
 - DONE on emulator — test stop before first token, while streaming and on error. Check next input and queued text. Exercise cache cleanup and signed upgrade over 0.1.9. Recheck W5/W10.
+
+## 13 December 2026 — session audit follow-up · open
+
+Rule is: keep the private source material in one existing archive outside the repository. Use synthetic scenarios in public tests. At each step recheck README and the corresponding roadmap goals before moving on.
+
+- DONE — consolidate the private audit with the latest handover. Verify five entries and a single Drive item. The 76 numbered scenarios are requirements, not completed app tests.
+- OPEN — W3 verify the new document on a signed-in device, then read-only selection, cancellation, changed access and guarded undo. Recheck W3.
+- OPEN — W5–W7 bind each chat to explicit book and series files. Keep current speech intact, load the glossary, rules, nearby text, pending decisions and recent replies. Test repeated lines, changed tab names, wrong book, switch and resume. Recheck W5–W7.
+- OPEN — W8 run mixed dictation and retakes in preview. Preserve source spans, replace only the targeted take, check every command including across long segments, distinguish asides, and mark every generated word. Compare against all private cases before live writing. Recheck W8.
+- OPEN — W8–W9 verify one change at a time on disposable documents, concurrent edits, word-level readback, tally, undo, recovery, independent missed-instruction review and session close. Recheck W8–W9.
+- OPEN — separate plotting, world, editing and proof permissions. Test approved and rejected ideas, chapter framing, conflicting sources, exact formatting and scoped research. Check long session costs against measured usage before choosing automatic routing. Recheck W10.
