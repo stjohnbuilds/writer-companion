@@ -6,7 +6,7 @@ Rule is: replace the old owner in place. The fixed blue and red sample, its save
 
 Added projects (a list of Docs and one default each, stored as JSON beside the existing per-chat settings, no database change), a tappable title, a Doc drop-down and a send dialog. Then cut the feature down to chats, projects and each project’s Docs: one Add a Doc flow (pick an existing Doc, or name a new one and choose its Drive folder), no second place to manage Docs, standard drop-downs. Final text colours and the step 2 tag reader are in. This build writes only to Docs titled “ — app test”.
 
-Checked through the Google Docs connector on a test copy of the draft: both append cases, read-back of words and colours, and exact undo. Not run: the Kotlin was never compiled, no unit test ran, and nothing ran on a phone. Found while testing: inserting only a leading line break left the original paragraph-end character recoloured after undo, so the inserted text ends with its own line break. An audit of the notes against the code listed several done claims the code does not back; they are in the top section of TODO.md.
+Checked through the Google Docs connector on a test copy of the draft: both append cases, read-back of words and colours, and exact undo. GitHub then compiled it and ran the unit tests on a Linux runner: 28 of 28 passed. Not run: nothing ran on a phone. Found while testing: inserting only a leading line break left the original paragraph-end character recoloured after undo, so the inserted text ends with its own line break. An audit of the notes against the code listed several done claims the code does not back; they are in the top section of TODO.md.
 
 ## 13 December 2026 — 0.1.4 dictation recovery
 

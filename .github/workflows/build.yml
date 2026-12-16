@@ -144,6 +144,10 @@ jobs:
               out.write(line + "\n")
           PY
 
+      - name: Check the unsigned package
+        if: github.event_name != 'workflow_dispatch'
+        run: python3 check-package.py app/build/outputs/apk/release/app-release-unsigned.apk
+
       - name: Check the signed package
         if: github.event_name == 'workflow_dispatch'
         run: |
