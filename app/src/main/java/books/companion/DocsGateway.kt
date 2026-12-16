@@ -7,14 +7,15 @@ import org.json.JSONObject
 
 internal const val DOC_SCOPE = "https://www.googleapis.com/auth/drive.file"
 internal const val DOC_MIME = "application/vnd.google-apps.document"
-internal const val PROOF_NOTE = "[Check the timeline.]"
+internal const val FOLDER_MIME = "application/vnd.google-apps.folder"
 
 internal fun fileId(id: String): String {
     require(Regex("[A-Za-z0-9_-]{8,256}").matches(id))
     return id
 }
 
-internal data class Chapter(val id: String, val path: String, val text: String, val runs: List<JSONObject>)
+internal data class Chapter(val id: String, val path: String, val text: String, val runs: List<JSONObject>,
+    val end: Int = 0, val lastEmpty: Boolean = false)
 internal fun chapters(doc: JSONObject): List<Chapter> {
     val result = mutableListOf<Chapter>()
     fun visit(tabs: JSONArray, parent: String) {
@@ -30,7 +31,12 @@ internal fun chapters(doc: JSONObject): List<Chapter> {
                     elements.getJSONObject(k).optJSONObject("textRun")?.let { runs.add(it) }
                 }
             }
-            result.add(Chapter(properties.getString("tabId"), name, runs.joinToString("") { it.optString("content") }, runs))
+            val last = if (content.length() > 0) content.getJSONObject(content.length() - 1) else JSONObject()
+            val lastText = last.optJSONObject("paragraph")?.optJSONArray("elements")?.let { items ->
+                (0 until items.length()).joinToString("") { items.getJSONObject(it).optJSONObject("textRun")?.optString("content").orEmpty() }
+            }
+            result.add(Chapter(properties.getString("tabId"), name, runs.joinToString("") { it.optString("content") }, runs,
+                last.optInt("endIndex"), lastText == "\n"))
             tab.optJSONArray("childTabs")?.let { visit(it, "$name / ") }
         }
     }
@@ -41,56 +47,11 @@ internal fun chapters(doc: JSONObject): List<Chapter> {
 private fun span(tab: String, from: Int, to: Int) = JSONObject()
     .put("tabId",tab).put("startIndex",from).put("endIndex",to)
 
-internal fun proofInsert(tab: String, transcript: String): JSONArray {
-    require(transcript.isNotBlank() && transcript.none { it.isISOControl() && it != '\n' })
-    val words = transcript + " " + PROOF_NOTE
-    fun colour(from: Int, to: Int, channel: String): JSONObject {
-        val rgb = JSONObject().put(channel,1.0)
-        val foreground = JSONObject().put("color",JSONObject().put("rgbColor",rgb))
-        return JSONObject().put("updateTextStyle",JSONObject()
-            .put("range",span(tab,from,to))
-            .put("textStyle",JSONObject().put("foregroundColor",foreground))
-            .put("fields","foregroundColor"))
-    }
-    val split = 1 + transcript.length
-    return JSONArray().put(JSONObject().put("insertText",JSONObject()
-        .put("location",JSONObject().put("tabId",tab).put("index",1)).put("text",words)))
-        .put(colour(1,split,"blue")).put(colour(split + 1,1 + words.length,"red"))
-}
-
-internal fun verifiedSample(chapter: Chapter, transcript: String): Boolean {
-    if (transcript.isBlank() || chapter.text != transcript + " " + PROOF_NOTE + "\n") return false
-    var index = 0
-    for (run in chapter.runs) {
-        val rgb = run.optJSONObject("textStyle")?.optJSONObject("foregroundColor")
-            ?.optJSONObject("color")?.optJSONObject("rgbColor")
-        for (c in run.getString("content")) {
-            val pos = index++
-            if (c == '\n' || pos == transcript.length) continue
-            val channel = if (pos < transcript.length) "blue" else "red"
-            if (rgb == null || rgb.optDouble(channel,0.0) < .99 ||
-                listOf("blue","red","green").any { it != channel && rgb.optDouble(it,0.0) > .01 }) return false
-        }
-    }
-    return index == chapter.text.length && chapter.runs.joinToString("") { it.getString("content") } == chapter.text
-}
-
 internal class DocsProblem(val notice: String): Exception()
-internal const val SAMPLE_TITLE = "Writer Companion · formatting test"
 
-internal fun sampleTarget(doc: JSONObject, transcript: String): Chapter {
-    val changed = DocsProblem("The sample file has changed. Writer Companion won’t edit it.")
-    if (doc.getString("title") != SAMPLE_TITLE) throw changed
-    val chapter = chapters(doc).singleOrNull() ?: throw changed
-    if (verifiedSample(chapter, transcript)) return chapter
-    val content = doc.getJSONArray("tabs").getJSONObject(0).getJSONObject("documentTab")
-        .getJSONObject("body").getJSONArray("content")
-    if (chapter.text != "\n" || chapter.runs.size != 1 || content.length() != 2 ||
-        !content.getJSONObject(0).has("sectionBreak") ||
-        content.getJSONObject(1).optJSONObject("paragraph")?.optJSONArray("elements")?.length() != 1)
-        throw changed
-    return chapter
-}
+// The Drive request that makes an empty Doc inside one folder. A Doc is never made without a folder.
+internal fun createDocBody(title: String, folder: String): JSONObject = JSONObject()
+    .put("name", title).put("mimeType", DOC_MIME).put("parents", JSONArray().put(fileId(folder)))
 
 internal class DocsGateway(private val token: String) {
     private val base = "https://docs.googleapis.com/v1/documents"
@@ -121,6 +82,10 @@ internal class DocsGateway(private val token: String) {
     fun owner(): String = call("https://www.googleapis.com/drive/v3/about?fields=user(permissionId)")
         .getJSONObject("user").getString("permissionId").also { require(it.isNotBlank()) }
 
+    // Makes an empty Doc in the chosen folder and returns its id.
+    fun createDoc(title: String, folder: String): String =
+        call("https://www.googleapis.com/drive/v3/files?fields=id", createDocBody(title, folder)).getString("id")
+
     fun read(id: String): JSONObject = call("$base/${fileId(id)}?includeTabsContent=true")
         .also { check(it.getString("documentId") == id) }
 
@@ -130,25 +95,37 @@ internal class DocsGateway(private val token: String) {
             JSONObject().put("writeControl",control).put("requests",requests))
     }
 
-    fun finishSample(id: String, transcript: String): JSONObject {
+    // What a successful write leaves behind, so it can be taken back while nothing else has changed.
+    internal data class Sent(val revision: String, val from: Int, val to: Int, val before: Int)
+
+    // Appends one paragraph to a tab. Refuses any Doc whose title does not end with TEST_SUFFIX,
+    // writes in one revision-guarded request, then reads it back and checks words and colours.
+    fun send(id: String, tab: String, pieces: List<Piece>): Sent {
         val doc = read(id)
-        val target = sampleTarget(doc, transcript)
-        if (verifiedSample(target, transcript)) return doc
-        apply(doc, proofInsert(target.id, transcript))
+        if (!writableTitle(doc.getString("title")))
+            throw DocsProblem("This build only writes to test copies. Their titles end with “$TEST_SUFFIX”.")
+        val before = chapters(doc).firstOrNull { it.id == tab }
+            ?: throw DocsProblem("That chapter tab is gone. Reload the chapters and choose again.")
+        if (before.end < 2) throw DocsProblem("Google returned an unexpected document layout. No changes made.")
+        val ins = appendRequests(before.id, before.end, before.lastEmpty, pieces)
+        apply(doc, ins.requests)
         val updated = read(id)
-        val result = chapters(updated).singleOrNull()
-        if (result == null || target.id != result.id || !verifiedSample(result, transcript))
-            throw DocsProblem("The sample was sent, but its words or colours didn’t match. Open it in Drive to review.")
-        return updated
+        val after = chapters(updated).firstOrNull { it.id == tab }
+        if (after == null || !verifiedAppend(before, after, ins, pieces))
+            throw DocsProblem("The text was sent, but its words or colours didn’t match. Open the Doc to review it.")
+        return Sent(updated.getString("revisionId"), ins.from, ins.to, before.text.length)
     }
-    fun undoSample(id: String, tab: String, revision: String): JSONObject {
+
+    // Removes exactly the paragraph that send() added, and only if the Doc has not changed since.
+    fun undo(id: String, tab: String, sent: Sent) {
         val doc = read(id)
-        val sample = chapters(doc).singleOrNull()
-        val transcript = sample?.text?.removeSuffix(" " + PROOF_NOTE + "\n").orEmpty()
-        if (doc.getString("revisionId") != revision || sample?.id != tab || !verifiedSample(sample,transcript))
+        if (!writableTitle(doc.getString("title")) || doc.getString("revisionId") != sent.revision)
             throw DocsProblem("This file has changed. Undo is blocked to protect your edits.")
-        val range = span(tab,1,sample.text.length)
-        apply(doc, JSONArray().put(JSONObject().put("deleteContentRange",JSONObject().put("range",range))))
-        return read(id)
+        if (chapters(doc).none { it.id == tab }) throw DocsProblem("That chapter tab is gone. Undo is blocked.")
+        val range = span(tab, sent.from, sent.to)
+        apply(doc, JSONArray().put(JSONObject().put("deleteContentRange", JSONObject().put("range", range))))
+        val after = chapters(read(id)).firstOrNull { it.id == tab }
+        if (after == null || after.text.length != sent.before)
+            throw DocsProblem("Open the Doc to check whether the text was removed.")
     }
 }

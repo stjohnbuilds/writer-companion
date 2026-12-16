@@ -1,138 +1,218 @@
 package books.companion
 
-import android.app.Activity
 import android.app.Application
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
-import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import kotlinx.coroutines.*
 
-internal enum class DocAction { Pick, Read, Resume, Undo }
-internal data class Preview(val title: String, val chapters: List<Pair<String,String>>)
+// Everything the app does with Google Docs is one of these jobs. Each needs Google's permission step first.
+internal sealed interface DocJob {
+    data object PickDoc : DocJob                       // add an existing Doc to the project, via Google's picker
+    data class MakeDoc(val title: String) : DocJob     // make a new Doc in a folder the author browses to and picks
+    data object Chapters : DocJob                      // list the chapter tabs of the project's default Doc
+    data class Send(val text: String, val tab: String) : DocJob   // add one paragraph to the end of a chapter tab
+    data object Undo : DocJob                          // take that paragraph back out
+}
 
+internal data class Part(val id: String, val path: String)
+
+// Owns the link between chats, projects and Google Docs.
+//   chat -> project (or none) -> that project's Docs, one of them the default.
+// A chat in a project writes to the project's default Doc. The Doc picked, made or chosen last is the default.
 internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("documents",0)
-    private var action: DocAction? = null
-    private var pendingText = ""
+    private var job: DocJob? = null
     private var chat = ""
+
+    // Step 1 slot: swap this for the real cleaner later. The pass-through returns the dictation unchanged.
+    var cleaner: Cleaner = PassThrough
+
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf(""); private set
-    var preview by mutableStateOf<Preview?>(null); private set
-    var linked by mutableStateOf(""); private set
-    var test by mutableStateOf(prefs.getString("test","").orEmpty()); private set
-    var reversible by mutableStateOf(prefs.contains("revision")); private set
+    var projects by mutableStateOf(projectsFromJson(prefs.getString("projects","").orEmpty())); private set
+    var projectId by mutableStateOf(""); private set
+    var chapterList by mutableStateOf<List<Part>>(emptyList()); private set // loaded on request, not stored
+    var chapter by mutableStateOf<Part?>(null); private set                  // the one remembered for the default Doc
+    var reversible by mutableStateOf(false); private set                     // a send can still be taken back
+
+    val project: Project? get() = projects.firstOrNull { it.id == projectId }
+    val doc: ProjectDoc? get() = project?.defaultDoc()
+
+    init {
+        // Older builds kept a single Doc link per chat and a fixed-text sample. Both are retired.
+        val old = prefs.all.keys.filter {
+            it.startsWith("file.") || it.startsWith("doc.") || it.startsWith("tab.") ||
+                (it.startsWith("owner.") && !it.startsWith("owner.project."))
+        } + listOf("test","testOwner","tab","revision")
+        val clean = prefs.edit()
+        old.forEach { clean.remove(it) }
+        clean.apply()
+        reversible = prefs.contains("undo.doc")
+    }
+
+    // ---- which chat, which project, which Doc ----
 
     fun enter(id: String) {
         if (busy || chat == id) return
         chat = id
         notice = ""
-        preview = null
-        linked = prefs.getString("file.$chat","").orEmpty()
+        projectId = prefs.getString("project.$chat","").orEmpty()
+        refresh()
     }
-    fun unlink() {
-        prefs.edit().remove("file.$chat").remove("owner.$chat").apply()
-        linked = ""
+    // An empty id takes the chat out of its project.
+    fun attach(id: String) {
+        if (busy || chat.isEmpty() || (id.isNotEmpty() && projects.none { it.id == id })) return
+        val edit = prefs.edit()
+        if (id.isEmpty()) edit.remove("project.$chat") else edit.putString("project.$chat",id)
+        edit.apply()
+        projectId = id
         notice = ""
-        preview = null
+        refresh()
     }
-    fun forgetTest() {
-        prefs.edit().remove("test").remove("testOwner").remove("tab").remove("revision").apply()
-        test = ""
+    fun createProject(name: String): Boolean {
+        val clean = cleanProjectName(name) ?: return false
+        if (busy || chat.isEmpty() || projects.any { it.name.equals(clean,true) }) return false
+        val made = Project(java.util.UUID.randomUUID().toString(), clean)
+        saveProjects(projects + made)
+        attach(made.id)
+        return true
+    }
+    // The chat's Doc drop-down: choosing a Doc makes it the project's default.
+    fun useDoc(id: String) {
+        val current = project ?: return
+        if (busy) return
+        saveProjects(projects.map { if (it.id == current.id) it.withDefault(id) else it })
+        notice = ""
+        refresh()
+    }
+    // Takes a Doc out of the project. The Doc itself stays in Drive.
+    fun removeDoc(id: String) {
+        val current = project ?: return
+        if (busy) return
+        saveProjects(projects.map { if (it.id == current.id) it.without(id) else it })
+        refresh()
+    }
+    fun chooseChapter(part: Part) {
+        val current = doc ?: return
+        prefs.edit().putString("chapter.id.${current.id}",part.id).putString("chapter.name.${current.id}",part.path).apply()
+        chapter = part
+    }
+    fun forgetUndo() {
+        prefs.edit().remove("undo.doc").remove("undo.tab").remove("undo.owner").remove("undo.revision")
+            .remove("undo.from").remove("undo.to").remove("undo.before").apply()
         reversible = false
         notice = ""
     }
-    fun begin(next: DocAction, transcript: String): AuthorizationRequest {
-        check(!busy && chat.isNotEmpty())
-        if (next == DocAction.Resume) {
-            require(transcript.isNotBlank() && test.isNotBlank() && !reversible)
-            pendingText = transcript
+
+    private fun saveProjects(list: List<Project>) {
+        prefs.edit().putString("projects",projectsToJson(list)).apply()
+        projects = list
+    }
+    // Re-reads what depends on the chat and its default Doc.
+    private fun refresh() {
+        chapterList = emptyList()
+        chapter = doc?.let { d ->
+            prefs.getString("chapter.id.${d.id}",null)?.let { Part(it, prefs.getString("chapter.name.${d.id}","").orEmpty()) }
         }
-        action = next
+    }
+    private fun addDoc(inProject: String, added: ProjectDoc, owner: String) {
+        saveProjects(projects.map { if (it.id == inProject) it.withNewDefault(added) else it })
+        prefs.edit().putString("owner.project.$inProject",owner).apply()
+        refresh()
+    }
+
+    // ---- Google permission step and the work after it ----
+
+    fun begin(next: DocJob): AuthorizationRequest {
+        check(!busy && chat.isNotEmpty())
+        when (next) {
+            DocJob.PickDoc, is DocJob.MakeDoc -> require(project != null)
+            DocJob.Chapters -> require(doc != null)
+            is DocJob.Send -> require(next.text.isNotBlank() && next.tab.isNotEmpty() && doc != null && !reversible)
+            DocJob.Undo -> require(reversible)
+        }
+        job = next
         busy = true
         notice = ""
         val builder = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DOC_SCOPE)))
             .setOptOutIncludingGrantedScopes(true)
-        if (next == DocAction.Pick) {
-            builder.setPrompt(AuthorizationRequest.Prompt.CONSENT or AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+        val prompt = AuthorizationRequest.Prompt.CONSENT or AuthorizationRequest.Prompt.SELECT_ACCOUNT
+        when (next) {
+            DocJob.PickDoc -> builder.setPrompt(prompt)
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES, DOC_MIME)
-        } else if (next == DocAction.Resume) builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+            is DocJob.MakeDoc -> builder.setPrompt(prompt)   // Google's picker lets her browse her folders and pick one
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES, FOLDER_MIME)
+                .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_ALLOW_FOLDER_SELECTION, "true")
+            is DocJob.Send -> builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+            else -> {}
+        }
         return builder.build()
     }
     fun abort(text: String) {
-        action = null
-        pendingText = ""
+        job = null
         busy = false
         notice = text
     }
+
     fun finish(result: AuthorizationResult) {
-        val task = action ?: return
-        action = null
-        val transcript = pendingText
-        pendingText = ""
+        val task = job ?: return
+        job = null
         val token = result.accessToken
         if (token.isNullOrBlank() || DOC_SCOPE !in result.grantedScopes) return abort("Google access wasn’t granted.")
         val picked = result.tokenResponseParams?.getString("picked_file_ids").orEmpty()
         val api = DocsGateway(token)
+        val target = doc?.id.orEmpty()
+        val inProject = projectId
         viewModelScope.launch {
             try {
                 val owner = withContext(Dispatchers.IO) { api.owner() }
-                if (task == DocAction.Pick || task == DocAction.Read) {
-                    val id = if (task == DocAction.Pick) {
-                        runCatching { fileId(picked) }.getOrNull() ?: throw DocsProblem("Select one Google Doc.")
-                    } else {
-                        if (owner != prefs.getString("owner.$chat",null)) throw DocsProblem("Choose the original Google account.")
-                        linked
+                val stored = prefs.getString("owner.project.$inProject",null)
+                // Adding the project's first Doc fixes the account. After that only that account is accepted.
+                if (task is DocJob.PickDoc || task is DocJob.MakeDoc) {
+                    if (stored != null && stored != owner) throw DocsProblem("Use the Google account you used for this project’s other Docs.")
+                } else if (task !is DocJob.Undo && stored != owner) throw DocsProblem("Choose the original Google account.")
+                when (task) {
+                    DocJob.PickDoc -> {
+                        val id = runCatching { fileId(picked) }.getOrNull() ?: throw DocsProblem("Select one Google Doc.")
+                        val title = withContext(Dispatchers.IO) { api.read(id).getString("title") }
+                        addDoc(inProject, ProjectDoc(id,title), owner)
+                        notice = "Added “$title” and made it the default."
                     }
-                    val value = withContext(Dispatchers.IO) {
-                        val doc = api.read(id)
-                        Preview(doc.getString("title"), chapters(doc).map { it.path to it.text.trim().take(240) })
+                    is DocJob.MakeDoc -> {
+                        val folder = runCatching { fileId(picked) }.getOrNull() ?: throw DocsProblem("Choose one Drive folder.")
+                        val id = withContext(Dispatchers.IO) { api.createDoc(task.title,folder) }
+                        addDoc(inProject, ProjectDoc(id,task.title), owner)
+                        notice = "Made “${task.title}” in the folder you chose and set it as the default."
                     }
-                    prefs.edit().putString("file.$chat",id).putString("owner.$chat",owner).apply()
-                    linked = id
-                    preview = value
-                    notice = "Read successfully. Nothing sent to the model."
-                } else {
-                    if (owner != prefs.getString("testOwner",null))
-                        throw DocsProblem("Choose the Google account that created the sample.")
-                    val id = test
-                    check(id.isNotEmpty() && id != linked)
-                    if (task == DocAction.Resume) {
-                        val doc = withContext(Dispatchers.IO) { api.finishSample(id, transcript) }
-                        val tab = chapters(doc).single().id
-                        prefs.edit().putString("tab",tab).putString("revision",doc.getString("revisionId")).apply()
+                    DocJob.Chapters -> {
+                        chapterList = withContext(Dispatchers.IO) { chapters(api.read(target)).map { Part(it.id,it.path) } }
+                    }
+                    is DocJob.Send -> {
+                        val pieces = withContext(Dispatchers.IO) { piecesFromCleaned(cleaner.clean(task.text).trim()) }
+                        if (pieces.isEmpty()) throw DocsProblem("There is nothing to send.")
+                        val sent = withContext(Dispatchers.IO) { api.send(target,task.tab,pieces) }
+                        prefs.edit().putString("undo.doc",target).putString("undo.tab",task.tab).putString("undo.owner",owner)
+                            .putString("undo.revision",sent.revision).putInt("undo.from",sent.from).putInt("undo.to",sent.to)
+                            .putInt("undo.before",sent.before).apply()
                         reversible = true
-                        notice = "Saved in Google Docs. Your words and both colours match."
-                    } else {
-                        val doc = withContext(Dispatchers.IO) {
-                            api.undoSample(id,prefs.getString("tab","").orEmpty(),
-                                prefs.getString("revision","").orEmpty())
-                        }
-                        if (chapters(doc).singleOrNull()?.text != "\n")
-                            throw DocsProblem("Open the sample in Drive to check whether the text was removed.")
-                        forgetTest()
-                        notice = "Sample text removed. The empty file stays in Drive."
+                        notice = "Saved in Google Docs. Your words and marks match."
+                    }
+                    DocJob.Undo -> {
+                        if (owner != prefs.getString("undo.owner",null))
+                            throw DocsProblem("Choose the Google account that sent the text.")
+                        val sent = DocsGateway.Sent(prefs.getString("undo.revision","").orEmpty(),
+                            prefs.getInt("undo.from",0), prefs.getInt("undo.to",0), prefs.getInt("undo.before",0))
+                        val inDoc = prefs.getString("undo.doc","").orEmpty()
+                        val inTab = prefs.getString("undo.tab","").orEmpty()
+                        withContext(Dispatchers.IO) { api.undo(inDoc,inTab,sent) }
+                        forgetUndo()
+                        notice = "Sent text removed."
                     }
                 }
             } catch (e: CancellationException) { throw e }
@@ -143,107 +223,4 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
             finally { busy = false }
         }
     }
-}
-
-@Composable
-internal fun SampleSend(vm: Writer, state: DocumentAccess) {
-    var review by rememberSaveable { mutableStateOf(false) }
-    val text = vm.active.text
-    if (state.test.isNotEmpty() && !state.reversible && !vm.busy && text.isNotBlank()) {
-        OutlinedButton(onClick = {
-            state.enter(vm.active.id)
-            state.abort("")
-            review = true
-        }, enabled = vm.canSwitch && !state.busy) { Text("Send to test Doc") }
-    }
-    if (review) {
-        val close = { if (!state.busy) review = false }
-        Dialog(onDismissRequest = close, properties = DialogProperties(
-            securePolicy = SecureFlagPolicy.SecureOn, dismissOnClickOutside = false)) {
-            Surface(shape = MaterialTheme.shapes.extraLarge) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Google Docs",style = MaterialTheme.typography.titleLarge)
-                    GoogleDocuments(vm.active.id, state, close, text)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun GoogleDocuments(chat: String, state: DocumentAccess, back: () -> Unit, transcript: String? = null) {
-    val activity = LocalActivity.current as ComponentActivity
-    LaunchedEffect(chat, state.busy) { state.enter(chat) }
-    val client = remember(activity) { Identity.getAuthorizationClient(activity) }
-    val error = "Google couldn’t connect. Check Play services and your test account."
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        if (it.resultCode != Activity.RESULT_OK) state.abort("Cancelled. No new access.")
-        else try { state.finish(client.getAuthorizationResultFromIntent(it.data)) }
-        catch (_: Exception) { state.abort(error) }
-    }
-    fun authorize(action: DocAction) {
-        if (state.busy) return
-        try {
-            client.authorize(state.begin(action, transcript.orEmpty())).addOnSuccessListener { result ->
-                try {
-                    if (result.hasResolution()) launcher.launch(IntentSenderRequest.Builder(requireNotNull(result.pendingIntent)).build())
-                    else state.finish(result)
-                } catch (_: Exception) { state.abort(error) }
-            }.addOnFailureListener { state.abort(error) }.addOnCanceledListener { state.abort("Cancelled.") }
-        } catch (_: Exception) { state.abort(error) }
-    }
-    fun open(id: String) {
-        try { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://docs.google.com/document/d/${fileId(id)}/edit"))) }
-        catch (_: Exception) { state.abort("No app could open the document.") }
-    }
-    if (state.busy) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        Text(if (transcript == null) "Checking with Google…" else "Checking the test document…")
-        return
-    }
-    if (state.notice.isNotEmpty()) Text(state.notice)
-    if (transcript != null && state.test.isEmpty()) {
-        TextButton(onClick = back) { Text("Close") }
-        return
-    }
-    if (state.reversible) {
-        NavigationRow("Open in Google Docs") { open(state.test) }
-        TextButton(onClick = { authorize(DocAction.Undo) }) { Text("Remove sample text") }
-        TextButton(onClick = { state.forgetTest(); if (transcript != null) back() }) { Text("Done") }
-        if (transcript != null) return
-        HorizontalDivider()
-    } else if (transcript != null) {
-        Text("Send these words in blue to the empty formatting test file? A red [Check the timeline.] note will follow. This skips the chat model.")
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-            Text(transcript, Modifier.heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(12.dp))
-        }
-        Button(onClick = { authorize(DocAction.Resume) }, enabled = transcript.isNotBlank()) { Text("Send to Google Docs") }
-        TextButton(onClick = back) { Text("Cancel") }
-        return
-    }
-    Text("Choose a Google Doc to preview in this chat. The model can’t see it.")
-    NavigationRow(if (state.linked.isEmpty()) "Choose document" else "Change document") { authorize(DocAction.Pick) }
-    if (state.linked.isNotEmpty()) {
-        state.preview?.let { item ->
-            Text(item.title, style = MaterialTheme.typography.titleMedium)
-            var selected by remember(item) { mutableIntStateOf(0) }
-            var expanded by remember { mutableStateOf(false) }
-            item.chapters.getOrNull(selected)?.let { chapter ->
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) { Text(chapter.first + "  ▾") }
-                    DropdownMenu(expanded, { expanded = false }) {
-                        item.chapters.forEachIndexed { index, value ->
-                            DropdownMenuItem(text = { Text(value.first) }, onClick = { selected = index; expanded = false })
-                        }
-                    }
-                }
-                Text(chapter.second.ifEmpty { "No paragraph text" })
-            }
-        }
-        TextButton(onClick = { authorize(DocAction.Read) }) { Text("Refresh preview") }
-        TextButton(onClick = { open(state.linked) }) { Text("Open in Google Docs") }
-        TextButton(onClick = state::unlink) { Text("Unlink from chat") }
-    }
-    TextButton(onClick = back) { Text("Back") }
 }

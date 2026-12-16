@@ -75,6 +75,8 @@ private fun WriterScreen(vm: Writer) {
     val documents = remember(activity) { androidx.lifecycle.ViewModelProvider(activity)[DocumentAccess::class.java] }
     val focus = LocalFocusManager.current
     var settings by rememberSaveable { mutableStateOf(false) }
+    var projectDialog by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vm.active.id, documents.busy) { documents.enter(vm.active.id) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) vm.record() else vm.message = "Allow microphone access in Android settings to dictate."
     }
@@ -119,9 +121,12 @@ private fun WriterScreen(vm: Writer) {
                         }
                         if (this@BoxWithConstraints.maxWidth >= 390.dp) Image(painterResource(R.drawable.icon), null,
                             Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp)))
-                        Text("Writer Manager", fontFamily = FontFamily.Serif, color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
+                        Text((documents.project?.name ?: "Writer Manager") + "  ▾", fontFamily = FontFamily.Serif,
+                            color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = if (narrow) 0.dp else 8.dp))
+                            modifier = Modifier.weight(1f)
+                                .clickable(enabled = vm.canSwitch && !documents.busy) { focus.clearFocus(); projectDialog = true }
+                                .padding(start = if (narrow) 0.dp else 8.dp))
                         if (!drawer.isOpen && vm.route != Route.Local && Route.entries.count { it != Route.Local } > 1)
                             Control("Switch model", !vm.sending && !vm.busy) {
                                 focus.clearFocus()
@@ -145,7 +150,7 @@ private fun WriterScreen(vm: Writer) {
                     if (vm.currentReply != null) {
                         TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
                     }
-                    key(vm.active.id) { SampleSend(vm, documents) }
+                    key(vm.active.id) { DocBar(vm, documents) }
                     key(vm.active.id) { Composer(vm, height, onRecord = {
                         focus.clearFocus()
                         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -160,6 +165,7 @@ private fun WriterScreen(vm: Writer) {
         }
     }
     if (settings) Settings(vm) { settings = false }
+    if (projectDialog) ProjectDialog(documents) { projectDialog = false }
     if (vm.confirming) AlertDialog(onDismissRequest = { vm.confirming = false },
         title = { Text("Send to " + vm.route.label + "?") },
         text = { Text(if (vm.route == Route.Local) "Send this message and recent local context to your configured private server?" else "This uses OpenRouter credits. Each send includes your message and up to eight recent exchanges with this model. Audio stays on this phone.") },

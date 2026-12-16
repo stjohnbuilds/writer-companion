@@ -78,10 +78,9 @@ internal fun ConnectionsButton(vm: Writer) {
     NavigationRow("Connections") { focus.clearFocus(); open = true }
     if (!open) return
     val model = remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
-    val documents = remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[DocumentAccess::class.java] }
     var page by rememberSaveable { mutableStateOf("") }
     val back = {
-        if (!model.loading && !documents.busy) {
+        if (!model.loading) {
             if (page.isEmpty()) open = false else page = if (page == "Local connection") "Local" else ""
         }
     }
@@ -101,10 +100,8 @@ internal fun ConnectionsButton(vm: Writer) {
                             "Active · " + vm.route.label else model.hostedState.label) { page = "OpenRouter" }
                         NavigationRow("Local", if (local && model.servers.active != null)
                             "Active · " + model.servers.active?.name else model.localState.label) { page = "Local" }
-                        NavigationRow("Google Docs") { page = "Google Docs" }
                         TextButton(onClick = back) { Text("Done") }
-                    } else if (page == "Google Docs") GoogleDocuments(vm.active.id, documents, back)
-                    else if (model.loading) Text("Checking…")
+                    } else if (model.loading) Text("Checking…")
                     else if (vm.sending) {
                         Text("Wait for replies to finish before changing connections.")
                         TextButton(onClick = back) { Text("Back") }
@@ -196,13 +193,6 @@ private fun ConnectionDetail(local: Boolean, model: ModelSettings, vm: Writer, b
                 }) {
                     Text(if (local) "Use Local" else "Use OpenRouter")
                 }
-                if (!local && selected) {
-                    Route.entries.filterNot { it == Route.Local }.forEach { route ->
-                        OutlinedButton(onClick = { vm.choose(route) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(route.label + "  $" + if (vm.route == route) "  ✓" else "")
-                        }
-                    }
-                }
             } else Text("Unable to read this connection. Replace or remove it.")
             OutlinedButton(onClick = { editing = true }) { Text(if (local) "Edit connection" else "Replace key") }
             TextButton(onClick = { removing = true }) { Text(if (local) "Remove connection" else "Remove key",color=MaterialTheme.colorScheme.error) }
@@ -249,7 +239,6 @@ private fun LocalModelField(address: String, token: String, id: String, select: 
 
 @Composable
 private fun LocalList(model: ModelSettings, vm: Writer, back: () -> Unit, edit: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
     val active = model.servers.active
     if (model.localState == KeyState.Unreadable) {
         var confirm by remember { mutableStateOf(false) }
@@ -258,21 +247,6 @@ private fun LocalList(model: ModelSettings, vm: Writer, back: () -> Unit, edit: 
             Text(if (confirm) "Confirm removal" else "Remove unreadable settings")
         }
     } else {
-        if (model.servers.profiles.isNotEmpty()) {
-            Box {
-                OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text((if (vm.route == Route.Local && active != null) active.name else "Choose connection") + "  ▾")
-                }
-                DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
-                    model.servers.profiles.forEach { item ->
-                        DropdownMenuItem(text = { Text(item.name + " · " + item.network) }, onClick = {
-                            expanded = false
-                            model.update(model.servers.select(item.uid)) { vm.choose(Route.Local) }
-                        })
-                    }
-                }
-            }
-        }
         NavigationRow("Add connection") { edit(java.util.UUID.randomUUID().toString()) }
         model.servers.profiles.forEach { item ->
             val current = vm.route == Route.Local && item.uid == active?.uid

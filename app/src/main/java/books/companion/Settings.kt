@@ -69,7 +69,7 @@ internal fun ModelPicker(vm: Writer, position: Modifier, close: () -> Unit) {
                 Text("OpenRouter · paid", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelMedium)
                 Route.entries.filterNot { it == Route.Local }.forEach { route ->
                     val current = route == vm.route
-                    DropdownMenuItem(text = { Text(route.label + "  $" + if (current) "  ✓" else "") },
+                    DropdownMenuItem(text = { Text(route.label + if (current) "  ✓" else "") },
                         modifier = (if (current) Modifier.focusRequester(selected) else Modifier)
                             .semantics { this.selected = current },
                         onClick = { vm.choose(route); close() })
