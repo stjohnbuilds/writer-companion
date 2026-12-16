@@ -1,0 +1,195 @@
+name: Build
+
+# Rule is: every push to main is a compile check only and uploads nothing.
+# Rule is: a release is published only by the manual Run workflow button, from main,
+# after the same build and tests pass, with exactly one asset named Writer-Companion.apk
+# because the in-app Update button needs that name.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Short release notes (used only when publishing)
+        required: true
+        type: string
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Android SDK pieces
+        run: |
+          set -euo pipefail
+          : "${ANDROID_HOME:?ANDROID_HOME is not set on this runner}"
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$manager"
+          set +o pipefail
+          yes | "$manager" --licenses > /dev/null
+          set -o pipefail
+          "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          test -d "$ANDROID_HOME/ndk/$NDK_VERSION"
+
+      - name: Restore speech library
+        id: speech-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/libs/speech.aar
+          key: speech-lib-${{ runner.os }}-${{ hashFiles('build-speech.sh') }}
+
+      - name: Build speech library
+        if: steps.speech-cache.outputs.cache-hit != 'true'
+        run: ./build-speech.sh
+
+      - name: Save speech library
+        if: steps.speech-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/libs/speech.aar
+          key: speech-lib-${{ runner.os }}-${{ hashFiles('build-speech.sh') }}
+
+      - name: Restore speech model
+        id: model-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/src/main/assets/english
+          key: speech-model-${{ hashFiles('speech.sha256', 'fetch-model.sh') }}
+
+      - name: Fetch speech model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: ./fetch-model.sh
+
+      - name: Save speech model
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/src/main/assets/english
+          key: speech-model-${{ hashFiles('speech.sha256', 'fetch-model.sh') }}
+
+      - name: Check the model files
+        run: |
+          cd app/src/main/assets/english
+          shasum -a 256 -c "$GITHUB_WORKSPACE/speech.sha256"
+
+      # Release only. The key files are written where app/build.gradle looks for them,
+      # so the build signs exactly as it does on the author's Mac. Nothing is printed.
+      - name: Write signing key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SIGNING_P12_BASE64: ${{ secrets.SIGNING_P12_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Releases are built from main only."; exit 1
+          fi
+          if [ -z "$SIGNING_P12_BASE64" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "The two signing secrets are not both set."; exit 1
+          fi
+          umask 077
+          dir="$HOME/Library/Application Support/WriterCompanion/Signing"
+          mkdir -p "$dir"
+          printf '%s' "$SIGNING_P12_BASE64" | python3 -c 'import base64,sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' > "$dir/upload.p12"
+          printf '%s' "$SIGNING_PASSWORD" > "$dir/pass"
+          test -s "$dir/upload.p12"
+
+      - name: Unit tests and release build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Count the unit tests
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = failed = errors = skipped = 0
+          for path in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              suite = ET.parse(path).getroot()
+              total += int(suite.get("tests", 0))
+              failed += int(suite.get("failures", 0))
+              errors += int(suite.get("errors", 0))
+              skipped += int(suite.get("skipped", 0))
+              for case in suite.iter("testcase"):
+                  for kind in ("failure", "error"):
+                      bad = case.find(kind)
+                      if bad is not None:
+                          print("FAILED:", suite.get("name"), case.get("name"), "-", (bad.get("message") or "")[:300])
+          line = f"Unit tests: {total} run, {total - failed - errors - skipped} passed, {failed} failed, {errors} errors, {skipped} skipped"
+          print(line)
+          import os
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write(line + "\n")
+          PY
+
+      - name: Check the signed package
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -f "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: 8c3d2ae241eb1227f329fdbdf093b6ec22856c834c8800db38888abbb22820c6'
+          python3 check-package.py "$apk"
+
+      - name: Publish the release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk=app/build/outputs/apk/release/app-release.apk
+          repo="$GITHUB_REPOSITORY"
+          test "$GITHUB_SHA" = "$(gh api "repos/$repo/commits/main" --jq .sha)"
+          version=$("$tools/aapt" dump badging "$apk" | sed -n "s/^package: name='com.stjohnbuilds.writercompanion' .*versionName='\([^']*\)'.*/\1/p")
+          test -n "$version"
+          tag="v$version"
+          if gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
+            echo "Release $tag already exists. Raise the version first."; exit 1
+          fi
+          name=Writer-Companion.apk
+          mkdir -p "$RUNNER_TEMP/asset"
+          cp "$apk" "$RUNNER_TEMP/asset/$name"
+          expected=$(shasum -a 256 "$RUNNER_TEMP/asset/$name" | cut -d' ' -f1)
+          size=$(wc -c < "$RUNNER_TEMP/asset/$name" | tr -d ' ')
+          gh release create "$tag" --repo "$repo" --draft --target "$GITHUB_SHA" --title "Writer Companion $version" \
+            --notes "On Android, open **$name** under Assets and tap **Update**. Keep the current app installed.
+
+          $NOTES" "$RUNNER_TEMP/asset/$name"
+          verify_asset() {
+            test "$(gh release view "$1" --repo "$repo" --json assets --jq '.assets[] | [.name,.size,.digest] | join(" ")')" = "$name $size sha256:$expected"
+          }
+          verify_asset "$tag"
+          gh release edit "$tag" --repo "$repo" --draft=false --latest
+          test "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" = "$tag"
+          verify_asset "$tag"
+          gh release view "$tag" --repo "$repo" --json url --jq .url
+
+      - name: Delete the signing key
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: |
+          rm -f "$HOME/Library/Application Support/WriterCompanion/Signing/upload.p12" \
+                "$HOME/Library/Application Support/WriterCompanion/Signing/pass"
+          rm -rf "$RUNNER_TEMP/asset"
