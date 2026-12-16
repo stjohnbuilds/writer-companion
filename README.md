@@ -1,6 +1,6 @@
 # Writer Companion
 
-Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit hosted or private sends. Existing Writer is independent. Code at ~/Dev/writer-companion. A chat can belong to a project that holds Google Docs. The chat model never sees a document. Dictated or typed text can be sent to a Doc, and this build writes only to Docs whose title ends with “ — app test”.
+Installed Android dictation and chat companion for split screen with Google Docs. Separate conversations with offline speech and explicit hosted or private sends. Existing Writer is independent. Working copy: My Drive/GitHub/writer-companion, with its git history; GitHub builds it. A chat can belong to a project that holds Google Docs. The chat model never sees a document. Dictated or typed text can be sent to a Doc, and this build writes only to Docs whose title ends with “ — app test”.
 
 ## Install and update
 
