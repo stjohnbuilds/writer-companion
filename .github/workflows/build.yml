@@ -27,7 +27,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,9 +47,11 @@ jobs:
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$manager"
           set +o pipefail
-          yes | "$manager" --licenses > /dev/null
+          yes | "$manager" --licenses > /dev/null 2>&1 || yes | sudo -E "$manager" --licenses > /dev/null 2>&1 || true
           set -o pipefail
-          "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          if ! "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null; then
+            sudo -E "$manager" "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK_VERSION" > /dev/null
+          fi
           test -d "$ANDROID_HOME/ndk/$NDK_VERSION"
 
       - name: Restore speech library
@@ -91,7 +93,7 @@ jobs:
       - name: Check the model files
         run: |
           cd app/src/main/assets/english
-          shasum -a 256 -c "$GITHUB_WORKSPACE/speech.sha256"
+          sha256sum -c "$GITHUB_WORKSPACE/speech.sha256"
 
       # Release only. The key files are written where app/build.gradle looks for them,
       # so the build signs exactly as it does on the author's Mac. Nothing is printed.
@@ -172,7 +174,7 @@ jobs:
           name=Writer-Companion.apk
           mkdir -p "$RUNNER_TEMP/asset"
           cp "$apk" "$RUNNER_TEMP/asset/$name"
-          expected=$(shasum -a 256 "$RUNNER_TEMP/asset/$name" | cut -d' ' -f1)
+          expected=$(sha256sum "$RUNNER_TEMP/asset/$name" | cut -d' ' -f1)
           size=$(wc -c < "$RUNNER_TEMP/asset/$name" | tr -d ' ')
           gh release create "$tag" --repo "$repo" --draft --target "$GITHUB_SHA" --title "Writer Companion $version" \
             --notes "On Android, open **$name** under Assets and tap **Update**. Keep the current app installed.

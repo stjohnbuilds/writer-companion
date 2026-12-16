@@ -7,7 +7,13 @@ out="$PWD/app/libs"
 mkdir -p "$out"
 work="${SPEECH_BUILD_DIR:-$PWD/.native-build}"
 ndk="${ANDROID_HOME:?Set ANDROID_HOME}/ndk/28.2.13676358"
-tools="$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin"
+case "$(uname -s)" in
+    Darwin) host=darwin-x86_64 ;;
+    Linux) host=linux-x86_64 ;;
+    *) echo "Unsupported build host"; exit 1 ;;
+esac
+tools="$ndk/toolchains/llvm/prebuilt/$host/bin"
+sha256() { if command -v shasum > /dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 test -x "$tools/llvm-strip"
 mkdir -p "$work"
 cd "$work"
@@ -16,10 +22,10 @@ base=https://repo.maven.apache.org/maven2
 get() {
     if ! test -f "$2"; then
         curl -fsSL --retry 2 "$1" -o "$2.part"
-        echo "$3  $2.part" | shasum -a 256 -c -
+        echo "$3  $2.part" | sha256 -c -
         mv "$2.part" "$2"
     fi
-    echo "$3  $2" | shasum -a 256 -c -
+    echo "$3  $2" | sha256 -c -
 }
 get "$base/ai/moonshine/moonshine-voice/0.1.6/moonshine-voice-0.1.6.aar" upstream.aar 65282ac1a1381ee99ecf1190f9059c9ef41684e8afb3fea90db8ca150865b52d
 get "$base/com/microsoft/onnxruntime/onnxruntime-android/1.25.1/onnxruntime-android-1.25.1.aar" ort.aar 08ccb60c93bd027843e8227743ddcb0275a00ee706cb0df4bae91cc1a21a55f5
@@ -42,7 +48,7 @@ for f in core/moonshine-tts/src/zipvoice-voices-data.cpp core/cpp-annote/src/com
         get "https://media.githubusercontent.com/media/moonshine-ai/moonshine/$rev/$f" "moon-src/$f.full" "$hash"
         mv "moon-src/$f.full" "moon-src/$f"
     fi
-    echo "$hash  moon-src/$f" | shasum -a 256 -c -
+    echo "$hash  moon-src/$f" | sha256 -c -
 done
 ort=moon-src/core/third-party/onnxruntime/lib/android/arm64
 mkdir -p "$ort"
