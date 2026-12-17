@@ -206,14 +206,17 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
         }
         else -> {
             if (state == KeyState.Saved) {
-                if (local) Text(model.profile?.name.orEmpty() + "\n" + model.address + "\n" + model.modelId)
-                else Text("Key saved on this phone." + if (selected) " This is the active connection." else "")
+                if (local) {
+                    Fact("Title", model.profile?.name.orEmpty())
+                    Fact("Address", model.address.removeSuffix("/v1"))
+                    Fact("Model", model.modelId)
+                } else Text("Key saved on this phone." + if (selected) " This is the active connection." else "")
                 if (selected) { if (local) Text("This is the active connection.") }
                 else Button(onClick = {
                     if (local) model.update(model.servers.select(model.target)) { vm.choose(Route.Local); back() }
                     else { vm.choose(vm.hostedRoute); back() }
                 }) {
-                    Text(if (local) "Use Local" else "Use OpenRouter")
+                    Text("Use this connection")
                 }
             } else Text("Unable to read this connection. Replace or remove it.")
             OutlinedAction(onClick = { editing = true }) { Text(if (local) "Edit connection" else "Replace key") }
@@ -231,6 +234,14 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             if (local) model.update(model.servers.remove(model.target), back) else model.change(false, back) { remove() }
         }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value)
+    }
 }
 
 @Composable

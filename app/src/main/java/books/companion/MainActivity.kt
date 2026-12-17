@@ -125,6 +125,15 @@ private fun WriterScreen(vm: Writer) {
     val pop = { where = if ('/' in where) where.substringBeforeLast('/') else "" }
     val openSettings = { go("settings") }
     val addKey = { go(if (vm.route == Route.Local) "settings/connections/local" else "settings/connections/openrouter") }
+    // One way to send: Connect a model first when nothing is set up, otherwise confirm or send.
+    val trySend = {
+        focus.clearFocus()
+        if (keyMissing && vm.canSend) scope.launch {
+            val answer = snackbar.showSnackbar("Connect a model first.", actionLabel = "Connect",
+                duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) addKey()
+        } else vm.requestSend()
+    }
     stateHolder.SaveableStateProvider(where.ifEmpty { "chat" }) {
     if (where.isNotEmpty()) Pages(where, vm, documents, go, pop)
     else ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen || vm.canSwitch,
@@ -145,7 +154,7 @@ private fun WriterScreen(vm: Writer) {
                         openDrawer = { focus.clearFocus(); scope.launch { drawer.open() } }, go = go)
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         stateHolder.SaveableStateProvider(vm.active.id) {
-                            Conversation(vm, Modifier.fillMaxSize())
+                            Conversation(vm, Modifier.fillMaxSize(), retry = { question -> vm.edit(question); trySend() })
                         }
                         val hasProject = documents.project != null
                         val hasDoc = documents.project?.docs?.isNotEmpty() == true
@@ -165,14 +174,7 @@ private fun WriterScreen(vm: Writer) {
                         focus.clearFocus()
                         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                             vm.record() else permission.launch(Manifest.permission.RECORD_AUDIO)
-                    }, onSend = {
-                        focus.clearFocus()
-                        if (keyMissing && vm.canSend) scope.launch {
-                            val answer = snackbar.showSnackbar("Connect a model first.", actionLabel = "Connect",
-                                duration = SnackbarDuration.Long)
-                            if (answer == SnackbarResult.ActionPerformed) addKey()
-                        } else vm.requestSend()
-                    }) }
+                    }, onSend = { trySend() }) }
                 }
             }
         }
@@ -186,7 +188,7 @@ private fun WriterScreen(vm: Writer) {
 }
 
 @Composable
-private fun Conversation(vm: Writer, modifier: Modifier) {
+private fun Conversation(vm: Writer, modifier: Modifier, retry: (String) -> Unit) {
     val list = rememberLazyListState()
     val newest = vm.history.lastOrNull()?.seq
     LaunchedEffect(newest) {
@@ -207,7 +209,10 @@ private fun Conversation(vm: Writer, modifier: Modifier) {
             Column {
                 Turn(turn.question, reply, interrupted)
                 if (interrupted && vm.active.text.isEmpty() && !vm.busy && vm.editable) {
-                    TextButton(onClick = { vm.edit(turn.question) }) { Text("Edit message") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (turn.seq == newest) RetryLink { retry(turn.question) }
+                        TextButton(onClick = { vm.edit(turn.question) }, contentPadding = PaddingValues(0.dp)) { Text("Edit message") }
+                    }
                 }
             }
         }

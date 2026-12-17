@@ -130,7 +130,7 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
             when (step) {
                 Step.Offered -> Button(onClick = ::download) { Text("Update") }
                 Step.Ready -> Button(onClick = { launch = true }) { Text("Install") }
-                Step.Failed -> Button(onClick = ::checkLatest) { Text("Retry") }
+                Step.Failed -> RetryLink(::checkLatest)
                 else -> Unit
             }
         }

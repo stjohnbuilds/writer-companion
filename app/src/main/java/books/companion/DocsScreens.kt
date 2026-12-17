@@ -98,15 +98,11 @@ private fun Working(text: String) {
     Text(text)
 }
 
-// "Try again" that looks tappable: accent colour, underlined, with a refresh icon.
-@Composable
-private fun RetryLink(onClick: () -> Unit) {
-    TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
-        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Try again", textDecoration = TextDecoration.Underline)
-    }
-}
+// Long names keep both ends, so the ending that says which Doc it is stays visible.
+private fun middleCut(name: String, limit: Int) =
+    if (name.length <= limit) name else name.take(limit * 11 / 20) + "…" + name.takeLast(limit * 8 / 20)
+
+private fun List<ProjectDoc>.defaultFirst(defaultId: String) = sortedBy { if (it.id == defaultId) 0 else 1 }
 
 // A result or a problem from Google: a problem gets a warning icon and the error colour.
 @Composable
@@ -133,11 +129,11 @@ internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit, add
             Box(Modifier.weight(1f)) {
                 OutlinedAction(onClick = { menu = true }, enabled = !state.busy && !state.reversible,
                     modifier = Modifier.fillMaxWidth().testTag("dropdown:Doc")) {
-                    Text("Doc: " + state.doc?.name.orEmpty(), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Doc: " + middleCut(state.doc?.name.orEmpty(), 30), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    project.docs.forEach { item ->
+                    project.docs.defaultFirst(project.defaultId).forEach { item ->
                         DropdownMenuItem(text = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             leadingIcon = { if (item.id == state.doc?.id) Icon(Icons.Default.Check, contentDescription = "Current Doc") else Spacer(Modifier.size(24.dp)) },
                             onClick = { menu = false; state.useDoc(item.id) })
@@ -286,7 +282,7 @@ internal fun DocsPage(state: DocumentAccess, go: (String) -> Unit, back: () -> U
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Working("Checking with Google…") }
             } else if (project.docs.isEmpty()) {
                 Text("No Docs yet.", Modifier.padding(16.dp))
-            } else project.docs.forEach { item ->
+            } else project.docs.defaultFirst(project.defaultId).forEach { item ->
                 var menu by remember { mutableStateOf(false) }
                 val isDefault = item.id == project.defaultId
                 ListItem(headlineContent = { Text(item.name) }, colors = transparent,

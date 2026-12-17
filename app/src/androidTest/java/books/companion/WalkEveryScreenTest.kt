@@ -116,6 +116,15 @@ class WalkEveryScreenTest {
             shot("dictation-permission-denied")
         }
 
+        step("listening") {
+            requireNotNull(scenario).onActivity {
+                ViewModelProvider(it)[Writer::class.java].walkListening("The harbour town sits where the river meets the sea and the gulls")
+            }
+            rule.waitForIdle()
+            shot("dictation-listening")
+            requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].walkIdle() }
+        }
+
         step("drawer") {
             rule.onNodeWithContentDescription("Chats").performClick()
             shot("drawer-empty")
@@ -239,6 +248,29 @@ class WalkEveryScreenTest {
             shot("chat-with-messages")
         }
 
+        step("reply-arriving") {
+            requireNotNull(scenario).onActivity {
+                ViewModelProvider(it)[Writer::class.java]
+                    .walkArriving("The harbour town is quiet when the tide goes out. The boats lean on the mud and the gulls walk the")
+            }
+            rule.waitForIdle()
+            shot("reply-arriving")
+            requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].walkArrived() }
+        }
+
+        step("clear-conversation") {
+            rule.onNodeWithContentDescription("Settings").performClick()
+            tap("Clear conversation")
+            shot("clear-conversation-confirm")
+        }
+
+        step("reopen") {
+            typeMessage("A draft that should still be here after the app is closed.")
+            Thread.sleep(1500)
+            launch()
+            shot("after-reopen")
+        }
+
         step("long-names") {
             seed("The Winter of the Seventh Moon Notebook", "Notes", "Chapter eleven draft with all the edits.")
             shot("chat-long-names")
@@ -325,6 +357,8 @@ class WalkEveryScreenTest {
                 docs { walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"))) }
                 docs { walkSent("A short test line.") }
                 shot("dark-send-page-sent")
+                tap("Done")
+                shot("dark-chat-sent")
             } finally {
                 runCatching { requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].changeTheme(false) } }
             }

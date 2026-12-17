@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, round 6
+
+Rule is: an error says what happened and what to do next, in plain words. A reply that did not arrive says so and offers Try again, which sends the last question again through the same path as the send arrow, so the connect-a-model check still applies. Clearing a conversation names the conversation first.
+
 ## 16 December 2026 — Layout pass, round 5
 
 Rule is: anything that deletes or removes asks in the same kind of dialog, with Cancel and a red Remove. The key page offers Open openrouter.ai and Paste so a first-time user is not stuck without a key. The row of the Doc chip and the send button keeps its width when the button changes to Sent.

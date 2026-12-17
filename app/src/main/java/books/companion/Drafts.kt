@@ -50,7 +50,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
     val sending get() = submitting || running != null || waiting.isNotEmpty()
     val currentReply get() = running?.takeIf { it.chat == active.id && it !== stopped }?.turn?.seq
     fun queued(seq: Long) = waiting.any { it.turn.seq == seq }
-    fun problem(seq: Long) = problems[seq] ?: "Interrupted · no automatic retry"
+    fun problem(seq: Long) = problems[seq] ?: "This reply didn’t arrive. Your question is saved."
     val editable get() = loaded && !switching && !submitting
     val canSwitch get() = editable && !busy && !saving && !failed
     var confirming by mutableStateOf(false)
@@ -185,6 +185,15 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    // The screen walk uses these to show states that need a live microphone or a live model.
+    internal fun walkListening(words: String) { phase = Phase.Listening; active = active.copy(text = words); meter.value = .6f }
+    internal fun walkIdle() { phase = Phase.Idle; meter.value = 0f }
+    internal fun walkArriving(words: String) {
+        val last = history.lastOrNull() ?: return
+        running = Request(active.id, route, last)
+        partial = words
+    }
+    internal fun walkArrived() { running = null; partial = "" }
     fun clearHistory() {
         if (sending || !canSwitch) return
         val id = active.id

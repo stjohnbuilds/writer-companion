@@ -7,6 +7,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -59,6 +61,16 @@ internal fun OutlinedAction(onClick: () -> Unit, modifier: Modifier = Modifier, 
             disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f)),
         border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = .6f)),
         content = content)
+}
+
+// "Try again" that looks tappable: accent colour, underlined, with a refresh icon.
+@Composable
+internal fun RetryLink(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
+        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Try again", textDecoration = TextDecoration.Underline)
+    }
 }
 
 // The empty part of a progress bar, dark enough to see on the page colour.

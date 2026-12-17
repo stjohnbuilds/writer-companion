@@ -44,9 +44,10 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
         }
     }
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
-        title = { Text("Clear conversation?") },
-        text = { Text("Delete sent messages and replies from this phone? Unsent text will stay.") },
-        confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; back() }) { Text("Clear") } },
+        title = { Text("Clear “" + (vm.recent.firstOrNull { it.id == vm.active.id }?.title?.trim()?.replace('\n', ' ')?.take(40) ?: "this chat") + "”?") },
+        text = { Text("This deletes the messages and replies in this chat from this phone. Text you haven’t sent stays.") },
+        confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; back() }) {
+            Text("Clear", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
 }
 
