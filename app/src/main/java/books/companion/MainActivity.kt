@@ -143,7 +143,7 @@ private fun WriterScreen(vm: Writer) {
                         val hasProject = documents.project != null
                         val hasDoc = documents.project?.docs?.isNotEmpty() == true
                         val hasModel = if (vm.route == Route.Local) model.servers.active != null else model.hostedState == KeyState.Saved
-                        if (vm.loaded && vm.history.isEmpty() && vm.active.text.isEmpty() && !(hasProject && hasDoc && hasModel))
+                        if (vm.loaded && vm.history.isEmpty() && !(hasProject && hasDoc && hasModel))
                             GetStarted(hasProject, hasDoc, hasModel,
                                 chooseProject = { if (documents.projects.isEmpty()) go("newproject") else projectMenu = true },
                                 addDoc = { go("docs/add") }, connect = { go("settings/connections") },
@@ -153,7 +153,7 @@ private fun WriterScreen(vm: Writer) {
                     if (vm.currentReply != null) {
                         TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
                     }
-                    key(vm.active.id) { DocBar(vm, documents) { go("send") } }
+                    key(vm.active.id) { DocBar(vm, documents, openSend = { go("send") }, addDoc = { go("docs/add") }) }
                     key(vm.active.id) { Composer(vm, height, onRecord = {
                         focus.clearFocus()
                         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -161,7 +161,7 @@ private fun WriterScreen(vm: Writer) {
                     }, onSend = {
                         focus.clearFocus()
                         if (keyMissing && vm.canSend) scope.launch {
-                            val answer = snackbar.showSnackbar("Add your key first.", actionLabel = "Add key",
+                            val answer = snackbar.showSnackbar("Connect a model first.", actionLabel = "Connect",
                                 duration = SnackbarDuration.Long)
                             if (answer == SnackbarResult.ActionPerformed) addKey()
                         } else vm.requestSend()

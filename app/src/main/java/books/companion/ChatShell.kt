@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -109,23 +108,29 @@ internal fun GetStarted(hasProject: Boolean, hasDoc: Boolean, hasModel: Boolean,
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
         Text("Get started", style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
-        Step("1", "Pick or make a project for this chat.", "Choose a project", hasProject, true, chooseProject)
-        Step("2", "Add the Doc your words go into.", "Add a Doc", hasDoc, hasProject, addDoc)
-        Step("3", "Connect a model so the chat can answer.", "Connect a model", hasModel, true, connect)
+        Step("1", "Pick or make a project for this chat.", "Choose a project", hasProject, true, null, chooseProject)
+        Step("2", "Add the Doc your words go into.", "Add a Doc", hasDoc, hasProject, "Choose a project first.", addDoc)
+        Step("3", "Connect a model so the chat can answer.", "Connect a model", hasModel, true, null, connect)
     }
 }
 
 @Composable
-private fun Step(number: String, text: String, action: String, done: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun Step(number: String, text: String, action: String, done: Boolean, enabled: Boolean, whyNot: String?, onClick: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-        if (done) Icon(Icons.Default.CheckCircle, contentDescription = "Done", tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(32.dp))
-        else Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(32.dp)) {
-            Box(contentAlignment = Alignment.Center) { Text(number, style = MaterialTheme.typography.titleSmall) }
+        // Done and not done use the same circle, so the column of steps stays straight.
+        Surface(shape = CircleShape, modifier = Modifier.size(32.dp),
+            color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer) {
+            Box(contentAlignment = Alignment.Center) {
+                if (done) Icon(Icons.Default.Check, contentDescription = "Done", tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp))
+                else Text(number, style = MaterialTheme.typography.titleSmall)
+            }
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge)
             if (!done) FilledTonalButton(onClick = onClick, enabled = enabled) { Text(action) }
+            if (!done && !enabled && whyNot != null) Text(whyNot, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

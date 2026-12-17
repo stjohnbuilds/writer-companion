@@ -39,7 +39,7 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
             }
             Box(Modifier.fillMaxWidth().padding(start = 9.dp, end = 9.dp, top = 8.dp)) {
                 if (text.isEmpty()) Text(when (vm.phase) {
-                    Phase.Idle -> "Message Writer Manager"
+                    Phase.Idle -> "Write or dictate here"
                     Phase.Preparing -> "Starting…"
                     Phase.Listening -> "Listening…"
                     Phase.Finishing -> "Finishing…"

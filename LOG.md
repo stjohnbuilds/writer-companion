@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, stage 3b
+
+Rule is: one thing has one name. Setting up a model is called “Connect a model” in the steps, Settings, the snackbar and the rows. A problem from Google reads in plain words and is shown with a warning icon; it is cleared when the screen that asked for it closes. The Doc choice is a one-line chip, and Send to Doc is a lighter button than the composer’s send arrow.
+
 ## 16 December 2026 — Layout pass, stage 3
 
 Rule is: wording on the connection screens is plain and says what costs money. Connections gives one line per connection with Local under Advanced, and the OpenRouter page says where to get a key and that OpenRouter charges for use. Problems that pass (a failed save, a message that could not load) now show as a snackbar with one action instead of a text button in the layout.

@@ -21,12 +21,17 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.google.android.gms.auth.api.identity.Identity
 
@@ -40,7 +45,7 @@ import com.google.android.gms.auth.api.identity.Identity
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> Dropdown(label: String, value: String, options: List<Pair<String, T>>,
-                         enabled: Boolean = true, onPick: (T) -> Unit) {
+                         enabled: Boolean = true, current: T? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open && enabled, onExpandedChange = { if (enabled) open = it }) {
         OutlinedTextField(value = value, onValueChange = {}, readOnly = true, singleLine = true, enabled = enabled,
@@ -50,7 +55,8 @@ private fun <T> Dropdown(label: String, value: String, options: List<Pair<String
                 .testTag("dropdown:" + label))
         ExposedDropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
             options.forEach { (text, item) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onPick(item); open = false })
+                DropdownMenuItem(text = { Text(text) }, onClick = { onPick(item); open = false },
+                    leadingIcon = { if (item == current) Icon(Icons.Default.Check, contentDescription = "Current") else Spacer(Modifier.size(24.dp)) })
             }
         }
     }
@@ -61,7 +67,7 @@ private fun <T> Dropdown(label: String, value: String, options: List<Pair<String
 private fun rememberAuthorizer(state: DocumentAccess): (DocJob) -> Unit {
     val activity = LocalActivity.current as ComponentActivity
     val client = remember(activity) { Identity.getAuthorizationClient(activity) }
-    val error = "Google couldn’t connect. Check Play services and your test account."
+    val error = "Could not reach Google. Check your connection and try again."
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         if (it.resultCode != Activity.RESULT_OK) state.abort("Cancelled. No new access.")
         else try { state.finish(client.getAuthorizationResultFromIntent(it.data)) }
@@ -81,24 +87,49 @@ private fun rememberAuthorizer(state: DocumentAccess): (DocJob) -> Unit {
 
 @Composable
 private fun Working(text: String) {
-    LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outlineVariant)
+    LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = progressTrack())
     Text(text)
+}
+
+// A result or a problem from Google: a problem gets a warning icon and the error colour.
+@Composable
+private fun NoticeLine(state: DocumentAccess) {
+    if (state.notice.isEmpty()) return
+    val colour = if (state.problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+        Icon(if (state.problem) Icons.Default.Warning else Icons.Default.Check, contentDescription = null,
+            tint = if (state.problem) colour else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Text(state.notice, color = colour)
+    }
 }
 
 // ---- 1. In the chat ----
 
 // Shown above the composer when the chat's project has at least one Doc.
 @Composable
-internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit) {
+internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit, addDoc: () -> Unit) {
     val project = state.project
     if (project != null && project.docs.isNotEmpty()) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        var menu by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                Dropdown("Doc", state.doc?.name.orEmpty(), project.docs.map { it.name to it.id },
-                    enabled = !state.busy && !state.reversible) { state.useDoc(it) }
+                AssistChip(onClick = { menu = true }, enabled = !state.busy && !state.reversible,
+                    modifier = Modifier.fillMaxWidth().testTag("dropdown:Doc"),
+                    label = { Text("Doc: " + state.doc?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) })
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    project.docs.forEach { item ->
+                        DropdownMenuItem(text = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { if (item.id == state.doc?.id) Icon(Icons.Default.Check, contentDescription = "Current Doc") else Spacer(Modifier.size(24.dp)) },
+                            onClick = { menu = false; state.useDoc(item.id) })
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Add a Doc…") }, leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        onClick = { menu = false; addDoc() })
+                }
             }
-            Button(onClick = { state.abort(""); openSend() },
+            FilledTonalButton(onClick = { state.abort(""); openSend() },
                 enabled = vm.canSwitch && !state.busy && state.doc != null &&
                     (state.reversible || (!vm.busy && vm.active.text.isNotBlank()))) {
                 Text(if (state.reversible) "Undo send" else "Send to Doc")
@@ -118,6 +149,8 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
     // The test build only writes to Docs named for testing, so say so only when a Doc is blocked.
     val blocked = state.doc?.let { !it.name.endsWith(TEST_SUFFIX) } == true
     val composing = !state.busy && !state.reversible
+    // Leaving the send screen takes its message with it.
+    DisposableEffect(Unit) { onDispose { if (!state.busy) state.abort("") } }
     // The chapter list loads by itself the first time, so there is no extra step before Send.
     LaunchedEffect(state.doc?.id) {
         if (composing && !blocked && state.chapterList.isEmpty() && state.chapter == null) authorize(DocJob.Chapters)
@@ -131,7 +164,7 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
             Working("Working in the Google Doc…")
         } else if (state.reversible) {
             // Sent. The words can be taken back until anything else changes in the Doc.
-            if (state.notice.isNotEmpty()) Text(state.notice)
+            NoticeLine(state)
             OutlinedAction(onClick = {
                 state.doc?.let {
                     activity.startActivity(Intent(Intent.ACTION_VIEW,
@@ -141,7 +174,7 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
             Button(onClick = { authorize(DocJob.Undo) }) { Text("Remove sent text") }
             TextButton(onClick = { state.forgetUndo(); close() }) { Text("Done") }
         } else {
-            if (state.notice.isNotEmpty()) Text(state.notice)
+            NoticeLine(state)
             if (blocked) Text("This build only writes to Docs whose title ends with “$TEST_SUFFIX”.",
                 color = MaterialTheme.colorScheme.error)
             Text("What will be sent", style = MaterialTheme.typography.labelLarge,
@@ -152,15 +185,14 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
             Text("It goes in a new paragraph at the end of the chapter you choose. The chat model does not see it.",
                 style = MaterialTheme.typography.bodySmall)
             if (state.chapterList.isNotEmpty()) {
-                Dropdown("Chapter", chosen?.path ?: "Choose a chapter", state.chapterList.map { it.path to it }) {
-                    state.chooseChapter(it)
-                }
+                Dropdown("Chapter", chosen?.path ?: "Choose a chapter", state.chapterList.map { it.path to it.id },
+                    current = chosen?.id) { id -> state.chapterList.firstOrNull { it.id == id }?.let(state::chooseChapter) }
             } else if (chosen != null) {
                 Text("Chapter: " + chosen.path)
-                TextButton(onClick = { authorize(DocJob.Chapters) }) { Text("Change chapter") }
+                TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Change chapter") }
             } else {
                 if (state.notice.isEmpty()) Text("Loading the Doc’s chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { authorize(DocJob.Chapters) }) { Text("Try again") }
+                TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Try again") }
             }
         }
     }
@@ -213,7 +245,7 @@ internal fun DocsPage(state: DocumentAccess, go: (String) -> Unit, back: () -> U
         if (project == null) {
             Text("Choose a project first.", Modifier.padding(16.dp))
         } else {
-            Text(project.name, Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 3)
+            Text("Docs in “" + project.name + "”", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 3)
             if (state.busy) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Working("Checking with Google…") }
             } else if (project.docs.isEmpty()) {
@@ -236,7 +268,8 @@ internal fun DocsPage(state: DocumentAccess, go: (String) -> Unit, back: () -> U
                         }
                     })
             }
-            if (state.notice.isNotEmpty()) Text(state.notice, Modifier.padding(16.dp))
+            // Only results show here; a Google problem belongs to the screen that asked for it.
+            if (!state.problem && state.notice.isNotEmpty()) Box(Modifier.padding(16.dp)) { NoticeLine(state) }
         }
     }
     removing?.let { doc ->
@@ -265,14 +298,14 @@ internal fun AddDocPage(state: DocumentAccess, back: () -> Unit) {
         if (state.busy) {
             Working("Checking with Google…")
         } else {
-            Button(onClick = { authorize(DocJob.PickDoc) }) { Text("Pick an existing Doc") }
+            OutlinedAction(onClick = { authorize(DocJob.PickDoc) }, modifier = Modifier.fillMaxWidth()) { Text("Pick an existing Doc") }
             Text("or make a new one")
             OutlinedTextField(value = name, onValueChange = { name = it.take(150) }, singleLine = true,
                 label = { Text("Title of the new Doc") }, modifier = Modifier.fillMaxWidth())
             Text(if (title == null) "Type a title. You then choose the Drive folder it goes in."
                 else "It will be called “$title”. Nothing is made until you choose its Drive folder.",
                 style = MaterialTheme.typography.bodySmall)
-            if (state.notice.isNotEmpty()) Text(state.notice)
+            NoticeLine(state)
         }
     }
 }

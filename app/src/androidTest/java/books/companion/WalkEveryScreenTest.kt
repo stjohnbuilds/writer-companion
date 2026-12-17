@@ -6,7 +6,9 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -98,6 +100,15 @@ class WalkEveryScreenTest {
 
         step("chat-empty") { shot("chat-empty-get-started") }
 
+        step("dictation") {
+            rule.onNodeWithContentDescription("Dictate").performClick()
+            device.wait(Until.findObject(By.res("com.android.permissioncontroller:id/permission_deny_button")), 8000)
+            shot("dictation-permission-prompt")
+            device.findObject(By.res("com.android.permissioncontroller:id/permission_deny_button"))?.click()
+            rule.waitForIdle()
+            shot("dictation-permission-denied")
+        }
+
         step("drawer") {
             rule.onNodeWithContentDescription("Chats").performClick()
             shot("drawer-empty")
@@ -130,6 +141,9 @@ class WalkEveryScreenTest {
             shot("add-doc-typed")
             back()
             shot("add-doc-keyboard-closed")
+            tap("Choose folder and make Doc")
+            Thread.sleep(2500)
+            shot("add-doc-google-error")
         }
 
         step("project-with-docs") {
@@ -140,13 +154,18 @@ class WalkEveryScreenTest {
             tap("Docs in this project…")
             shot("docs-list")
             rule.onNodeWithContentDescription("Options for Notes$TEST_SUFFIX").performClick()
-            shot("docs-row-menu")
+            shot("docs-row-menu-default-doc")
+            back()
+            rule.onNodeWithContentDescription("Options for Book Draft$TEST_SUFFIX").performClick()
+            shot("docs-row-menu-other-doc")
+            tap("Remove")
+            shot("docs-remove-confirm")
         }
 
         step("doc-dropdown") {
             seed()
             rule.onNodeWithTag("dropdown:Doc").performClick()
-            shot("doc-dropdown")
+            shot("doc-menu")
         }
 
         step("send-page") {
@@ -154,11 +173,28 @@ class WalkEveryScreenTest {
             typeMessage("A short test line.")
             tap("Send to Doc")
             Thread.sleep(2500)
-            shot("send-page")
+            shot("send-page-google-error")
+            requireNotNull(scenario).onActivity { activity ->
+                ViewModelProvider(activity)[DocumentAccess::class.java]
+                    .walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"), Part("t.3", "Chapter 3")))
+            }
+            rule.waitForIdle()
+            shot("send-page-chapters-loaded")
+            rule.onNodeWithTag("dropdown:Chapter").performClick()
+            shot("send-page-chapter-menu")
+            tap("Chapter 2")
+            shot("send-page-chapter-picked")
+            requireNotNull(scenario).onActivity { activity ->
+                ViewModelProvider(activity)[DocumentAccess::class.java].walkSent()
+            }
+            rule.waitForIdle()
+            shot("send-page-sent")
+            tap("Done")
+            shot("chat-after-send")
         }
 
         step("long-names") {
-            seed("The Winter of the Seventh Moon Notebook", "Chapter eleven draft with all the edits.", "Notes")
+            seed("The Winter of the Seventh Moon Notebook", "Notes", "Chapter eleven draft with all the edits.")
             shot("chat-long-names")
             typeMessage("A short test line.")
             tap("Send to Doc")
@@ -186,8 +222,8 @@ class WalkEveryScreenTest {
 
         step("connections") {
             rule.onNodeWithContentDescription("Settings").performClick()
-            tap("Connections")
-            shot("connections")
+            tap("Connect a model")
+            shot("connect-a-model")
             tap("OpenRouter")
             shot("openrouter")
             back()
@@ -223,6 +259,17 @@ class WalkEveryScreenTest {
             rule.onNodeWithText("Names for the harbour town").performTouchInput { longClick() }
             tap("Delete")
             shot("chat-delete-confirm")
+        }
+
+        step("key-saved") {
+            rule.onNodeWithContentDescription("Settings").performClick()
+            tap("Connect a model")
+            tap("OpenRouter")
+            type("Your OpenRouter key", "sk-or-v1-" + "0123456789abcdef".repeat(4))
+            shot("openrouter-key-typed")
+            tap("Save key")
+            Thread.sleep(1500)
+            shot("openrouter-key-saved")
         }
 
         assertTrue("Steps that failed:\n" + problems.joinToString("\n"), problems.isEmpty())

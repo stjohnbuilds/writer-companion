@@ -55,9 +55,14 @@ internal fun Page(title: String, back: () -> Unit, padded: Boolean = true, syste
 internal fun OutlinedAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                             content: @Composable RowScope.() -> Unit) {
     OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else .38f)),
+        colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else .6f)),
         content = content)
 }
+
+// The empty part of a progress bar, dark enough to see on the page colour.
+@Composable
+internal fun progressTrack() = MaterialTheme.colorScheme.outline.copy(alpha = .35f)
 
 // Rule is: screenshots are blocked only while a key is being typed, and never in debug builds,
 // so the build server can photograph every screen.

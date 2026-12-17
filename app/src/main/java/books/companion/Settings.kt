@@ -26,7 +26,7 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     var clearing by remember { mutableStateOf(false) }
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page("Settings", back, padded = false) {
-        NavigationRow("Connections") { go("settings/connections") }
+        NavigationRow("Connect a model") { go("settings/connections") }
         NavigationRow("Updates", "Version " + BuildConfig.VERSION_NAME, enabled = !vm.sending) { go("settings/updates") }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ListItem(headlineContent = { Text("Dark mode") }, colors = transparent,

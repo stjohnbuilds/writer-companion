@@ -33,6 +33,7 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
 
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf(""); private set
+    var problem by mutableStateOf(false); private set                       // the notice reports a failure, not a result
     var projects by mutableStateOf(projectsFromJson(prefs.getString("projects","").orEmpty())); private set
     var projectId by mutableStateOf(""); private set
     var chapterList by mutableStateOf<List<Part>>(emptyList()); private set // loaded on request, not stored
@@ -139,6 +140,7 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
         job = next
         busy = true
         notice = ""
+        problem = false
         val builder = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(DOC_SCOPE)))
             .setOptOutIncludingGrantedScopes(true)
         val prompt = AuthorizationRequest.Prompt.CONSENT or AuthorizationRequest.Prompt.SELECT_ACCOUNT
@@ -146,7 +148,7 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
             DocJob.PickDoc -> builder.setPrompt(prompt)
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES, DOC_MIME)
-            is DocJob.MakeDoc -> builder.setPrompt(prompt)   // Google's picker lets her browse her folders and pick one
+            is DocJob.MakeDoc -> builder.setPrompt(prompt)   // Google's picker lets the user browse their folders and pick one
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_MIMETYPES, FOLDER_MIME)
                 .addResourceParameter(AuthorizationRequest.ResourceParameter.PICKER_ALLOW_FOLDER_SELECTION, "true")
@@ -159,7 +161,11 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
         job = null
         busy = false
         notice = text
+        problem = text.isNotEmpty()
     }
+    // The screen walk uses these two to show states that need a signed-in Google account.
+    internal fun walkChapters(parts: List<Part>) { chapterList = parts }
+    internal fun walkSent() { reversible = true; problem = false; notice = "Saved in Google Docs. Your words and marks match." }
 
     fun finish(result: AuthorizationResult) {
         val task = job ?: return
@@ -217,10 +223,10 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
                     }
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: DocsProblem) { notice = e.notice }
-            catch (_: org.json.JSONException) { notice = "Google returned an unexpected document layout. No further changes made." }
-            catch (_: java.io.IOException) { notice = "Lost contact with Google. Reconnect and try again." }
-            catch (_: Exception) { notice = "Couldn’t finish this step. Open the file in Drive to check it." }
+            catch (e: DocsProblem) { notice = e.notice; problem = true }
+            catch (_: org.json.JSONException) { notice = "Google returned an unexpected document layout. No further changes made."; problem = true }
+            catch (_: java.io.IOException) { notice = "Lost contact with Google. Reconnect and try again."; problem = true }
+            catch (_: Exception) { notice = "Couldn’t finish this step. Open the file in Drive to check it."; problem = true }
             finally { busy = false }
         }
     }

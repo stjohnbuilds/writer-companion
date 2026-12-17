@@ -103,14 +103,14 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
             when (step) {
                 Step.Checking, Step.Closed -> {
                     Text("Checking for updates…")
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outlineVariant)
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), trackColor = progressTrack())
                 }
                 Step.Current -> Text("You’re up to date.")
                 Step.Offered -> release?.let { Text("Version ${it.version} is available · ${it.size / 1000000} MB. Android will ask you to confirm installation.") }
                 Step.Loading -> {
                     Text(if (percent == 100) "Verifying update…" else "Downloading · $percent%")
                     LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth(),
-                        trackColor = MaterialTheme.colorScheme.outlineVariant)
+                        trackColor = progressTrack())
                 }
                 Step.Ready -> Text("Verified update ready.")
                 else -> Unit

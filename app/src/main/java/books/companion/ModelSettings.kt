@@ -18,7 +18,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 
 internal enum class KeyState(val label: String) {
-    Loading("Checking…"), Empty("Set up"), Saved("Saved"), Unreadable("Needs attention")
+    Loading("Checking…"), Empty("Not set up"), Saved("Connected"), Unreadable("Needs attention")
 }
 
 internal class ModelSettings(app: Application) : AndroidViewModel(app) {
@@ -79,8 +79,8 @@ internal fun ConnectionsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit)
     val local = vm.route == Route.Local
     val hint = MaterialTheme.typography.bodySmall
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Page("Connections", back, padded = false) {
-        Text("A connection is how the chat reaches a model.", Modifier.padding(16.dp, 8.dp))
+    Page("Connect a model", back, padded = false) {
+        Text("Choose how the chat reaches a model.", Modifier.padding(16.dp, 8.dp))
         NavigationRow("OpenRouter", if (!local && model.hostedState == KeyState.Saved)
             "Active · " + vm.route.label else model.hostedState.label) { go("settings/connections/openrouter") }
         Text("Online models. You need your own key from openrouter.ai, and OpenRouter charges for what you use.",
@@ -152,9 +152,9 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             }) { Text("Remove") }
         }
         editing -> {
-            if (!local) Text("Paste your OpenRouter key. You can make one at openrouter.ai. OpenRouter charges for what you use.")
+            if (!local) Text("Paste your key. You can make one at openrouter.ai. OpenRouter charges for what you use.")
             if (local) {
-                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Connection name") },
+                OutlinedTextField(name, { name = it.take(60) }, label = { Text("Connection title") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(address, { address = it.trim() }, label = { Text("Server address") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -165,7 +165,7 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
                     Text("Use https:// with a private host and optional /v1.", color = MaterialTheme.colorScheme.error)
             }
             OutlinedTextField(entry, { entry = it.trim() },
-                label = { Text(if (!local) "OpenRouter API key" else if (model.keyed) "Re-enter local key" else "Local key (optional)") },
+                label = { Text(if (!local) "Your OpenRouter key" else if (model.keyed) "Re-enter local key" else "Local key (optional)") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             if (local) {
@@ -176,7 +176,7 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
                 val duplicate = model.servers.profiles.any { it.uid != model.target && it.name.equals(name.trim(), true) }
                 if (duplicate) Text("Choose a different connection name.", color = MaterialTheme.colorScheme.error)
                 val ready = profile != null && !duplicate && (!model.keyed || entry.isNotBlank())
-                if (!ready && !duplicate) Text("To save, fill in the connection name, server address and model ID.",
+                if (!ready && !duplicate) Text("To save, fill in the connection title, server address and model ID.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(enabled = ready, onClick = {
                     keyboard.clearFocus()
@@ -241,6 +241,8 @@ private fun LocalModelField(address: String, token: String, id: String, select: 
                 finally { if (isActive) checking = false }
             }
         }) { Text(if (checking) "Checking…" else "Find models") }
+        if (base == null) Text("Enter the server address above to find models.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (notice.isNotEmpty()) Text(notice)
         if (models.size > 1) models.forEach { item ->
             TextButton(onClick = { select(item) }) { Text(item) }
