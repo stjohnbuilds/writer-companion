@@ -1,37 +1,103 @@
 package books.companion
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+// The drawer: New chat first, then recent chats, then Settings. Press and hold a chat to rename or delete it.
 @Composable
 internal fun ChatDrawer(vm: Writer, settings: () -> Unit, select: (String?) -> Unit) {
+    var renaming by remember { mutableStateOf<Recent?>(null) }
+    var deleting by remember { mutableStateOf<Recent?>(null) }
     ModalDrawerSheet {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(enabled = vm.canSwitch, onClick = { select(null) }) {
-                    Text("+ New chat", style = MaterialTheme.typography.titleMedium)
-                }
-                Spacer(Modifier.weight(1f))
-                Control("Settings", !vm.busy, settings)
-            }
-            if (vm.recent.isNotEmpty()) {
-                Text("Recent chats", Modifier.padding(12.dp, 14.dp),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            NavigationDrawerItem(
+                label = { Text("New chat", style = MaterialTheme.typography.titleMedium) },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                selected = false, onClick = { if (vm.canSwitch) select(null) })
+            Text("Recent chats", Modifier.padding(16.dp, 14.dp, 16.dp, 4.dp),
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (vm.recent.isEmpty()) {
+                Text("No chats yet", Modifier.padding(16.dp, 8.dp).weight(1f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text("Press and hold a chat to rename or delete it.", Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 LazyColumn(Modifier.weight(1f)) {
                     items(vm.recent, key = { it.id }) { chat ->
-                        NavigationDrawerItem(
-                            label = { Text(chat.title.trim().replace('\n',' '), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            selected = vm.active.id == chat.id,
-                            onClick = { if (vm.canSwitch) select(chat.id) })
+                        ChatRow(chat, vm.active.id == chat.id, vm.canSwitch,
+                            open = { if (vm.canSwitch) select(chat.id) },
+                            rename = { renaming = chat }, delete = { deleting = chat })
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavigationDrawerItem(
+                label = { Text("Settings") },
+                icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                selected = false, onClick = { if (!vm.busy) settings() },
+                modifier = Modifier.padding(vertical = 8.dp))
+        }
+    }
+    renaming?.let { chat ->
+        var name by rememberSaveable(chat.id) { mutableStateOf(chat.title.trim().replace('\n', ' ')) }
+        AlertDialog(onDismissRequest = { renaming = null },
+            title = { Text("Rename chat") },
+            text = {
+                OutlinedTextField(name, { name = it.take(90) }, singleLine = true, label = { Text("Chat name") },
+                    modifier = Modifier.fillMaxWidth())
+            },
+            confirmButton = { TextButton(onClick = { vm.rename(chat.id, name); renaming = null }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } })
+    }
+    deleting?.let { chat ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text("Delete this chat?") },
+            text = { Text("This removes the chat and its messages from this phone. It can’t be undone.") },
+            confirmButton = {
+                TextButton(onClick = { vm.delete(chat.id); deleting = null }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } })
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChatRow(chat: Recent, selected: Boolean, enabled: Boolean, open: () -> Unit,
+                    rename: () -> Unit, delete: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Surface(
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+            shape = CircleShape,
+            modifier = Modifier.fillMaxWidth()
+                .combinedClickable(enabled = enabled, onClick = open, onLongClick = { menu = true },
+                    onLongClickLabel = "Rename or delete")) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(chat.title.trim().replace('\n', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontFamily = FontFamily.Serif, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; rename() })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; delete() })
         }
     }
 }

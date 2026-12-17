@@ -160,6 +160,31 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
             catch (_: Exception) { message = "Couldn’t refresh recent chats." }
         }
     }
+    fun rename(id: String, title: String) {
+        viewModelScope.launch {
+            try {
+                withContext(disk) { db.rename(id, title.trim().take(90)) }
+                refreshRecent()
+            } catch (_: Exception) { message = "Couldn’t rename this chat." }
+        }
+    }
+    // Rule is: deleting a chat removes it and its messages from this phone, so the screen asks first.
+    fun delete(id: String) {
+        if (sending || !canSwitch) return
+        val wasOpen = id == active.id
+        switching = true
+        viewModelScope.launch {
+            try {
+                withContext(disk) { db.deleteChat(id) }
+                history.takeIf { wasOpen }?.forEach { problems.remove(it.seq) }
+                switching = false
+                if (wasOpen) open(null) else refreshRecent()
+            } catch (_: Exception) {
+                switching = false
+                message = "Couldn’t delete this chat."
+            }
+        }
+    }
     fun clearHistory() {
         if (sending || !canSwitch) return
         val id = active.id

@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,7 +26,7 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Page(title: String, back: () -> Unit, padded: Boolean = true, systemBack: Boolean = true,
-                  content: @Composable ColumnScope.() -> Unit) {
+                  bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(enabled = systemBack, onBack = back)
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.surface, topBar = {
@@ -38,10 +39,24 @@ internal fun Page(title: String, back: () -> Unit, padded: Boolean = true, syste
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
     }) { inner ->
-        Column(Modifier.padding(inner).consumeWindowInsets(inner).imePadding()
-            .verticalScroll(rememberScrollState()).then(if (padded) Modifier.padding(16.dp) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(if (padded) 12.dp else 0.dp), content = content)
+        Column(Modifier.padding(inner).consumeWindowInsets(inner).imePadding()) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .then(if (padded) Modifier.padding(16.dp) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(if (padded) 12.dp else 0.dp), content = content)
+            // Stays in view above the keyboard.
+            if (bottom != null) Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+        }
     }
+}
+
+// An outlined button whose outline stays readable when it is disabled.
+@Composable
+internal fun OutlinedAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+                            content: @Composable RowScope.() -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier, enabled = enabled,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else .38f)),
+        content = content)
 }
 
 // Rule is: screenshots are blocked only while a key is being typed, and never in debug builds,
@@ -66,7 +81,9 @@ internal fun Pages(where: String, vm: Writer, documents: DocumentAccess, go: (St
         "settings/connections/local" -> LocalPage(vm, go, pop)
         "settings/connections/local/edit" -> LocalEditPage(vm, pop)
         "settings/updates" -> UpdatesPage(pop)
-        "project" -> ProjectPage(documents, pop)
+        "newproject" -> NewProjectPage(documents, pop)
+        "docs" -> DocsPage(documents, go, pop)
+        "docs/add" -> AddDocPage(documents, pop)
         "send" -> SendPage(vm, documents, pop)
         else -> LaunchedEffect(where) { pop() }
     }

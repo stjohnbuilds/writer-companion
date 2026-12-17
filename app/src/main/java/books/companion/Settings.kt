@@ -27,7 +27,7 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page("Settings", back, padded = false) {
         NavigationRow("Connections") { go("settings/connections") }
-        NavigationRow("Updates", enabled = !vm.sending) { go("settings/updates") }
+        NavigationRow("Updates", "Version " + BuildConfig.VERSION_NAME, enabled = !vm.sending) { go("settings/updates") }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ListItem(headlineContent = { Text("Dark mode") }, colors = transparent,
             trailingContent = { Switch(checked = vm.darkMode, onCheckedChange = null) },
@@ -39,44 +39,12 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .38f)
                     .clickable(enabled = enabled, role = Role.Button) { clearing = true })
         }
-        Text("Version " + BuildConfig.VERSION_NAME, Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
         title = { Text("Clear conversation?") },
         text = { Text("Delete sent messages and replies from this phone? Unsent text will stay.") },
         confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; back() }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
-}
-
-@Composable
-internal fun ModelPicker(vm: Writer, position: Modifier, close: () -> Unit) {
-    // Lay out inside the same pane as the header, even in the right half of split screen.
-    val selected = remember { FocusRequester() }
-    BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() },
-        indication = null, onClickLabel = "Close model list", onClick = close))
-    Box(position, contentAlignment = Alignment.TopEnd) {
-        Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 4.dp,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.widthIn(max = 244.dp).width(IntrinsicSize.Max)
-                .semantics { paneTitle = "Choose model" }
-                .onPreviewKeyEvent {
-                    if (it.key == Key.Escape && it.type == KeyEventType.KeyDown) { close(); true } else false
-                }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
-                Text("OpenRouter · paid", Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.labelMedium)
-                Route.entries.filterNot { it == Route.Local }.forEach { route ->
-                    val current = route == vm.route
-                    DropdownMenuItem(text = { Text(route.label + if (current) "  ✓" else "") },
-                        modifier = (if (current) Modifier.focusRequester(selected) else Modifier)
-                            .semantics { this.selected = current },
-                        onClick = { vm.choose(route); close() })
-                }
-            }
-        }
-    }
-    LaunchedEffect(Unit) { selected.requestFocus() }
 }
 
 // A standard list row with a chevron. Every row that opens another screen uses this.

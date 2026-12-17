@@ -10,10 +10,15 @@ internal data class Draft(val id: String = UUID.randomUUID().toString(), val tex
                           val time: Long = System.currentTimeMillis())
 internal data class Recent(val id: String, val title: String)
 
-internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db", null, 3) {
+internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE drafts(id TEXT PRIMARY KEY, body TEXT NOT NULL, changed INTEGER NOT NULL)")
         createHistory(db)
+        createTitles(db)
+    }
+    // A name the user gave a chat. Chats without one are named after their first message.
+    private fun createTitles(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE titles(chat TEXT PRIMARY KEY, title TEXT NOT NULL)")
     }
     private fun createHistory(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE exchanges(seq INTEGER PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, model TEXT NOT NULL, account TEXT NOT NULL, chat TEXT NOT NULL)")
@@ -23,8 +28,8 @@ internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db",
         db.execSQL("CREATE INDEX chat_order ON exchanges(chat,seq)")
     }
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
-        check(new == 3 && old in 1..2)
-        if (old == 1) createHistory(db) else {
+        check(new == 4 && old in 1..3)
+        if (old == 1) createHistory(db) else if (old == 2) {
             val id = db.rawQuery("SELECT id FROM drafts ORDER BY changed DESC,rowid DESC LIMIT 1", null)
                 .use { if (it.moveToFirst()) it.getString(0) else UUID.randomUUID().toString() }
             db.execSQL("INSERT OR IGNORE INTO drafts VALUES(?,?,?)", arrayOf(id,"",System.currentTimeMillis()))
@@ -32,10 +37,12 @@ internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db",
             db.execSQL("UPDATE exchanges SET chat=?", arrayOf(id))
             indexChats(db)
         }
+        createTitles(db)
     }
     fun recent(): List<Recent> = readableDatabase.rawQuery("""
-        SELECT id, coalesce((SELECT substr(question,1,90) FROM exchanges
-            WHERE chat=drafts.id ORDER BY seq LIMIT 1),substr(body,1,90)) AS title
+        SELECT id, coalesce((SELECT title FROM titles WHERE chat=drafts.id),
+            (SELECT substr(question,1,90) FROM exchanges WHERE chat=drafts.id ORDER BY seq LIMIT 1),
+            substr(body,1,90)) AS title
         FROM drafts WHERE length(trim(body))>0 OR EXISTS(SELECT 1 FROM exchanges WHERE chat=drafts.id)
         ORDER BY changed DESC,rowid DESC
     """, null).use { c ->
@@ -83,6 +90,22 @@ internal class Notebook(app: Application) : SQLiteOpenHelper(app, "notebook.db",
             put("changed", draft.time)
         }
         writableDatabase.replaceOrThrow("drafts", null, data)
+    }
+    // An empty name goes back to the automatic one.
+    fun rename(id: String, title: String) {
+        if (title.isBlank()) writableDatabase.delete("titles", "chat=?", arrayOf(id))
+        else writableDatabase.replaceOrThrow("titles", null, ContentValues().apply { put("chat", id); put("title", title) })
+    }
+    // Removes the chat, its messages and its name from this phone.
+    fun deleteChat(id: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("exchanges", "chat=?", arrayOf(id))
+            db.delete("titles", "chat=?", arrayOf(id))
+            db.delete("drafts", "id=?", arrayOf(id))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
     fun clearHistory(id: String) { writableDatabase.delete("exchanges", "chat=?", arrayOf(id)) }
 }

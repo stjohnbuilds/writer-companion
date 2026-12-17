@@ -58,6 +58,11 @@ class MainActivity : ComponentActivity() {
                 secondaryContainer = Color(0xfff1e8ef), onSecondaryContainer = Color(0xff302437),
                 outlineVariant = Color(0xffe1d5df), error = Color(0xff9a354d)
             )
+            // The system bars sit on the page colour, with no white strip under the buttons.
+            SideEffect {
+                window.isNavigationBarContrastEnforced = false
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(colors.surface.toArgb()))
+            }
             MaterialTheme(colorScheme = colors) {
                 WriterScreen(state)
             }
@@ -85,7 +90,11 @@ private fun WriterScreen(vm: Writer) {
         if (vm.busy) activity.window.addFlags(flag)
         onDispose { activity.window.clearFlags(flag) }
     }
-    var picking by remember { mutableStateOf(false) }
+    var projectMenu by remember { mutableStateOf(false) }
+    val snackbar = remember { SnackbarHostState() }
+    val model = rememberModel()
+    // With nothing saved for the chosen model, sending opens the key screen instead of asking to confirm.
+    val keyMissing = if (vm.route == Route.Local) model.localState == KeyState.Empty else model.hostedState == KeyState.Empty
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
@@ -96,9 +105,10 @@ private fun WriterScreen(vm: Writer) {
     }
     val pop = { where = if ('/' in where) where.substringBeforeLast('/') else "" }
     val openSettings = { go("settings") }
+    val addKey = { go(if (vm.route == Route.Local) "settings/connections/local" else "settings/connections/openrouter") }
     stateHolder.SaveableStateProvider(where.ifEmpty { "chat" }) {
     if (where.isNotEmpty()) Pages(where, vm, documents, go, pop)
-    else ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = !picking && (drawer.isOpen || vm.canSwitch),
+    else ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen || vm.canSwitch,
         drawerContent = {
             ChatDrawer(vm, openSettings) { id ->
                 focus.clearFocus()
@@ -110,42 +120,24 @@ private fun WriterScreen(vm: Writer) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.TopCenter) {
                 val height = maxHeight
-                val compact = height < 690.dp
-                val narrow = maxWidth < 350.dp
-                val titleSize = when {
-                    maxWidth < 315.dp -> 14.sp
-                    narrow -> 16.sp
-                    compact -> 18.sp
-                    else -> 20.sp
-                }
                 val pane = Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 12.dp)
-                val header = if (compact) 48.dp else 58.dp
                 Column(pane) {
-                    if (height >= 200.dp) Row(Modifier.fillMaxWidth().height(header),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Control("Chats", vm.canSwitch) {
-                            focus.clearFocus()
-                            scope.launch { drawer.open() }
+                    if (height >= 200.dp) ChatHeader(vm, documents, projectMenu, { projectMenu = it },
+                        openDrawer = { focus.clearFocus(); scope.launch { drawer.open() } }, go = go)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        stateHolder.SaveableStateProvider(vm.active.id) {
+                            Conversation(vm, Modifier.fillMaxSize())
                         }
-                        if (this@BoxWithConstraints.maxWidth >= 390.dp) Image(painterResource(R.drawable.icon), null,
-                            Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp)))
-                        Text((documents.project?.name ?: "Writer Manager") + "  ▾", fontFamily = FontFamily.Serif,
-                            color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
-                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                                .clickable(enabled = vm.canSwitch && !documents.busy) { go("project") }
-                                .padding(start = if (narrow) 0.dp else 8.dp))
-                        if (!drawer.isOpen && vm.route != Route.Local && Route.entries.count { it != Route.Local } > 1)
-                            Control("Switch model", !vm.sending && !vm.busy) {
-                                focus.clearFocus()
-                                picking = true
-                            }
-                        if (!drawer.isOpen) Control("Settings", !vm.busy, openSettings)
-                        else Spacer(Modifier.width(48.dp))
+                        val hasProject = documents.project != null
+                        val hasDoc = documents.project?.docs?.isNotEmpty() == true
+                        val hasModel = if (vm.route == Route.Local) model.servers.active != null else model.hostedState == KeyState.Saved
+                        if (vm.loaded && vm.history.isEmpty() && vm.active.text.isEmpty() && !(hasProject && hasDoc && hasModel))
+                            GetStarted(hasProject, hasDoc, hasModel,
+                                chooseProject = { if (documents.projects.isEmpty()) go("newproject") else projectMenu = true },
+                                addDoc = { go("docs/add") }, connect = { go("settings/connections") },
+                                modifier = Modifier.fillMaxSize())
                     }
-                    stateHolder.SaveableStateProvider(vm.active.id) {
-                        Conversation(vm, Modifier.weight(1f).fillMaxWidth())
-                    }
+                    SnackbarHost(snackbar)
                     if (vm.failed || vm.message != null) {
                         TextButton(onClick = {
                             vm.message = null
@@ -165,10 +157,13 @@ private fun WriterScreen(vm: Writer) {
                             vm.record() else permission.launch(Manifest.permission.RECORD_AUDIO)
                     }, onSend = {
                         focus.clearFocus()
-                        vm.requestSend()
+                        if (keyMissing && vm.canSend) scope.launch {
+                            val answer = snackbar.showSnackbar("Add your key first.", actionLabel = "Add key",
+                                duration = SnackbarDuration.Long)
+                            if (answer == SnackbarResult.ActionPerformed) addKey()
+                        } else vm.requestSend()
                     }) }
                 }
-                if (picking) ModelPicker(vm, pane.padding(top = header, end = 48.dp)) { picking = false }
             }
         }
     }

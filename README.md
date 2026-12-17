@@ -28,10 +28,11 @@ One Android application, one signed package, one draft store. The tree follows r
       ReleaseSource.kt         version, allowed hosts, size, digest, app and certificate checks
       Drafts.kt                Writer state owner, current input, speech completion and send lifecycle
       Composer.kt              bounded message box, recording and send controls
-      ChatDrawer.kt            new chat and recent chat selection
+      ChatDrawer.kt            New chat, recent chats, rename and delete by press and hold, Settings
+      ChatShell.kt             the chat's top bar (menu, project, model, Settings) and the get-started steps
       Settings.kt              chat model menu, theme and navigation controls
       GoogleDocuments.kt       the one owner of chat, project and Doc links: jobs, permission step, results
-      DocsScreens.kt           the three Docs screens: Doc bar in the chat, send screen, project screen
+      DocsScreens.kt           the Docs screens: Doc bar in the chat, send screen, New project, Docs list, Add a Doc
       Pages.kt                 the full-screen page frame (top bar, Back), the saved screen path and its router
       Projects.kt              projects, their Docs and one default each; stored as JSON, no database change
       Marks.kt                 the four text colours, the step 1 and step 2 text readers, the append request builder and its read-back check
@@ -90,7 +91,7 @@ Tap the arrow beside Settings for a hosted model; that header drop-down is the o
 Use a private OpenAI-compatible HTTPS endpoint with a certificate trusted by Android. Enter the root URL or /v1, the local server key if required, and an exact model ID. Find models queries /v1/models without sending chat. Save connection stores the details without proving reachability. Choose Use Local and send a harmless test. Edit requires re-entry of an existing local key so changing the address cannot forward the saved key. Local chat expects a streamed /v1/chat/completions response identifying the requested model. No plain HTTP, redirects, automatic VPN activation or network switching. On launch the app removes its cached installer only when the same package is already installed at that version or later.
 
 Projects and Docs. The Docs feature does three things: chats, projects, and each project’s Docs with one default. Rule is: every control lives in one place, and every drop-down is a standard Material 3 drop-down.
-- Tap the title at the top. The project screen is the only place to choose a project for this chat, create a project and add or remove its Docs. Connections no longer has a Google Docs page.
+- Tap the project name at the top. Its menu is the only place to choose a project for this chat, make a new one, or open the project's Docs (make one the default, remove one, add one). Connections no longer has a Google Docs page.
 - A project holds a list of Docs and one default. A chat in a project writes to the project’s default Doc. The drop-down above the composer changes which Doc the project writes to, and the Doc chosen becomes the default.
 - Add a Doc, one flow with two ways in. Pick an existing Doc: Google’s picker opens, and the Doc picked becomes the default. Or make a new Doc: type its name, then Google’s picker opens so the author browses to the Drive folder it goes in and picks it. A Doc is never made without a chosen folder and there is no default folder. The new Doc becomes the default.
 - The app can only see a Doc after it has been picked there once, or when the app made it, so a Doc made elsewhere is invisible until picked.

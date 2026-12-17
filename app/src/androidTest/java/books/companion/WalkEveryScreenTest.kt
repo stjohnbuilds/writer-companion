@@ -1,5 +1,6 @@
 package books.companion
 
+import android.app.Application
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.ViewModelProvider
@@ -61,28 +62,32 @@ class WalkEveryScreenTest {
     // The arrow at the left of every full-screen page's top bar.
     private fun goBack() { rule.onNodeWithContentDescription("Back").performClick() }
 
-    // The project name in the header ends with a small arrow; the message box also says "Writer Manager".
-    private fun openProject() { rule.onNodeWithText("▾", substring = true).performClick() }
+    private fun openProjectMenu() { rule.onNodeWithTag("project-title").performClick() }
 
-    // The drawer keeps its own Settings button off screen, so pick the one that is on screen.
-    private fun openSettings() {
-        rule.onAllNodesWithContentDescription("Settings")
-            .filter(SemanticsMatcher("is on screen") { it.positionInWindow.x >= 0f })
-            .onFirst().performClick()
+    // Makes a project from the chat title and returns to the chat.
+    private fun newProject(name: String) {
+        openProjectMenu()
+        tap("New project…")
+        type("Project title", name)
+        tap("Create project")
     }
 
     // Gives the open chat a new project holding two Docs, with no Google sign-in.
-    private fun seed() {
-        openProject()
-        type("New project name", "Test project " + System.currentTimeMillis())
-        tap("Create")
-        goBack()
+    private fun seed(project: String = "Test project " + System.currentTimeMillis(),
+                     first: String = "Book Draft", second: String = "Notes") {
+        newProject(project)
         requireNotNull(scenario).onActivity { activity ->
             val documents = ViewModelProvider(activity)[DocumentAccess::class.java]
-            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000001", "Book Draft$TEST_SUFFIX"), "test-owner")
-            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000002", "Notes$TEST_SUFFIX"), "test-owner")
+            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000001", first + TEST_SUFFIX), "test-owner")
+            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000002", second + TEST_SUFFIX), "test-owner")
         }
         rule.waitForIdle()
+    }
+
+    private fun typeMessage(text: String) {
+        val box = rule.onNode(hasContentDescription("Message"))
+        box.performTextClearance()
+        box.performTextInput(text)
     }
 
     @After fun closeApp() { scenario?.let { runCatching { it.close() } } }
@@ -91,7 +96,7 @@ class WalkEveryScreenTest {
         device.executeShellCommand("mkdir -p $folder")
         device.executeShellCommand("rm -f $folder/*.png")
 
-        step("chat-empty") { shot("chat-empty") }
+        step("chat-empty") { shot("chat-empty-get-started") }
 
         step("drawer") {
             rule.onNodeWithContentDescription("Chats").performClick()
@@ -99,32 +104,43 @@ class WalkEveryScreenTest {
         }
 
         step("model-menu") {
-            rule.onNodeWithContentDescription("Switch model").performClick()
+            rule.onNodeWithTag("model-title").performClick()
             shot("model-menu")
         }
 
-        step("project-none") {
-            openProject()
-            shot("project-none")
-            type("New project name", "Test project")
-            shot("project-name-typed")
-            tap("Create")
-            shot("project-created")
+        step("project-menu-none") {
+            openProjectMenu()
+            shot("project-menu-none")
+            tap("New project…")
+            shot("new-project")
+            type("Project title", "Test project")
+            shot("new-project-typed")
+            tap("Create project")
+            shot("chat-with-project")
         }
 
         step("add-doc") {
-            openProject()
+            newProject("Add doc project " + System.currentTimeMillis())
+            openProjectMenu()
+            tap("Docs in this project…")
+            shot("docs-empty")
             tap("Add a Doc")
             shot("add-doc")
-            type("Name of the new Doc", "Chapter notes")
-            shot("add-doc-named")
+            type("Title of the new Doc", "Chapter notes")
+            shot("add-doc-typed")
+            back()
+            shot("add-doc-keyboard-closed")
         }
 
         step("project-with-docs") {
             seed()
             shot("chat-doc-bar")
-            openProject()
-            shot("project-with-docs")
+            openProjectMenu()
+            shot("project-menu")
+            tap("Docs in this project…")
+            shot("docs-list")
+            rule.onNodeWithContentDescription("Options for Notes$TEST_SUFFIX").performClick()
+            shot("docs-row-menu")
         }
 
         step("doc-dropdown") {
@@ -133,21 +149,35 @@ class WalkEveryScreenTest {
             shot("doc-dropdown")
         }
 
-        step("send-dialog") {
+        step("send-page") {
             seed()
-            rule.onNode(hasContentDescription("Message")).performTextInput("A short test line.")
+            typeMessage("A short test line.")
             tap("Send to Doc")
-            shot("send-dialog")
+            Thread.sleep(2500)
+            shot("send-page")
+        }
+
+        step("long-names") {
+            seed("The Winter of the Seventh Moon Notebook", "Chapter eleven draft with all the edits.", "Notes")
+            shot("chat-long-names")
+            typeMessage("A short test line.")
+            tap("Send to Doc")
+            Thread.sleep(2500)
+            shot("send-page-long-name")
+            goBack()
+            openProjectMenu()
+            tap("Docs in this project…")
+            shot("docs-long-names")
         }
 
         step("send-chat") {
-            rule.onNode(hasContentDescription("Message")).performTextInput("A short test line.")
+            typeMessage("A short test line.")
             rule.onNodeWithContentDescription("Send").performClick()
             shot("send-chat-no-key")
         }
 
         step("settings") {
-            openSettings()
+            rule.onNodeWithContentDescription("Settings").performClick()
             shot("settings")
             tap("Dark mode")
             shot("settings-dark")
@@ -155,7 +185,7 @@ class WalkEveryScreenTest {
         }
 
         step("connections") {
-            openSettings()
+            rule.onNodeWithContentDescription("Settings").performClick()
             tap("Connections")
             shot("connections")
             tap("OpenRouter")
@@ -168,10 +198,31 @@ class WalkEveryScreenTest {
         }
 
         step("updates") {
-            openSettings()
+            rule.onNodeWithContentDescription("Settings").performClick()
             tap("Updates")
             Thread.sleep(4000)
             shot("updates")
+        }
+
+        step("drawer-with-chats") {
+            val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+            val db = Notebook(app)
+            listOf("Opening scene for chapter two", "Names for the harbour town", "A quieter ending for the storm").forEach { title ->
+                val chat = Draft()
+                val turn = db.submit(Exchange(title, "", "test-model", "test-account"), chat)
+                db.complete(chat.id, turn.seq, "A short test reply.")
+            }
+            launch()
+            rule.onNodeWithContentDescription("Chats").performClick()
+            shot("drawer-with-chats")
+            rule.onNodeWithText("Names for the harbour town").performTouchInput { longClick() }
+            shot("chat-row-menu")
+            tap("Rename")
+            shot("chat-rename")
+            tap("Cancel")
+            rule.onNodeWithText("Names for the harbour town").performTouchInput { longClick() }
+            tap("Delete")
+            shot("chat-delete-confirm")
         }
 
         assertTrue("Steps that failed:\n" + problems.joinToString("\n"), problems.isEmpty())

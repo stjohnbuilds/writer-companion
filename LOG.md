@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, stage 2
+
+Rule is: every screen after the chat is a full screen, and the chat follows Material 3. The chat now has a standard top bar, a project drop-down and a model drop-down in the title, a real Settings icon, and three plain steps on an empty chat. The drawer lists New chat first and lets a chat be renamed or deleted (a deleted chat is removed from the phone after a confirmation). The chat database moved to version 4 to hold chat names. Project, Docs and Add a Doc are separate screens, and the main button on each stays above the keyboard.
+
 ## 16 December 2026 — Projects, Docs and the cleaning slot
 
 Rule is: replace the old owner in place. The fixed blue and red sample, its saved link and its undo record are gone; one guarded append and one guarded undo replace them, so there is no second write path.

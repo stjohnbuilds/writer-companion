@@ -67,7 +67,7 @@ internal class ModelSettings(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-private fun rememberModel(): ModelSettings {
+internal fun rememberModel(): ModelSettings {
     val owner = androidx.activity.compose.LocalActivity.current as androidx.activity.ComponentActivity
     return remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
 }
@@ -147,10 +147,11 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             if (local) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text("Connection name") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Use a private HTTPS address. Save each network or Tailscale address separately.")
                 OutlinedTextField(address, { address = it.trim() }, label = { Text("Server address") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth())
+                Text("Use a private HTTPS address. Save each network or Tailscale address separately.",
+                    style = MaterialTheme.typography.bodySmall)
                 if (address.isNotEmpty() && privateBase(address) == null)
                     Text("Use https:// with a private host and optional /v1.", color = MaterialTheme.colorScheme.error)
             }
@@ -165,7 +166,10 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
                 if (entry.startsWith("sk-or-")) Text("Use a local server key here.", color = MaterialTheme.colorScheme.error)
                 val duplicate = model.servers.profiles.any { it.uid != model.target && it.name.equals(name.trim(), true) }
                 if (duplicate) Text("Choose a different connection name.", color = MaterialTheme.colorScheme.error)
-                Button(enabled = profile != null && !duplicate && (!model.keyed || entry.isNotBlank()), onClick = {
+                val ready = profile != null && !duplicate && (!model.keyed || entry.isNotBlank())
+                if (!ready && !duplicate) Text("To save, fill in the connection name, server address and model ID.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(enabled = ready, onClick = {
                     keyboard.clearFocus()
                     val next = model.servers.save(requireNotNull(profile))
                     entry = ""
@@ -193,11 +197,10 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
                     Text(if (local) "Use Local" else "Use OpenRouter")
                 }
             } else Text("Unable to read this connection. Replace or remove it.")
-            OutlinedButton(onClick = { editing = true }) { Text(if (local) "Edit connection" else "Replace key") }
+            OutlinedAction(onClick = { editing = true }) { Text(if (local) "Edit connection" else "Replace key") }
             TextButton(onClick = { removing = true }) { Text(if (local) "Remove connection" else "Remove key",color=MaterialTheme.colorScheme.error) }
         }
     }
-    if (editing || removing) TextButton(onClick = cancel) { Text("Cancel") }
 }
 
 @Composable
@@ -211,7 +214,7 @@ private fun LocalModelField(address: String, token: String, id: String, select: 
     key(address, token) {
         val checkScope = rememberCoroutineScope()
         LaunchedEffect(Unit) { models = emptyList(); notice = ""; checking = false }
-        OutlinedButton(enabled = !checking && base != null && !token.startsWith("sk-or-"), onClick = {
+        OutlinedAction(enabled = !checking && base != null && !token.startsWith("sk-or-"), onClick = {
             checking = true
             notice = ""
             checkScope.launch {

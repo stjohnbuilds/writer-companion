@@ -98,15 +98,6 @@ internal fun Control(label: String, enabled: Boolean, action: () -> Unit) {
             fun line(a: Int, b: Int, c: Int, d: Int) =
                 drawLine(color, point(a,b), point(c,d), pen, StrokeCap.Round)
             when (label) {
-                "Switch model" -> { line(11,15,18,22); line(18,22,25,15) }
-                "Chats" -> { line(7,12,29,12); line(7,19,25,19); line(7,26,20,26) }
-                "Settings" -> {
-                    for ((y,x) in listOf(12 to 14, 24 to 22)) {
-                        line(8,y,x-3,y)
-                        line(x+3,y,28,y)
-                        drawCircle(color, 3*unit, point(x,y), style = Stroke(pen))
-                    }
-                }
                 "Send" -> { line(18,9,18,27); line(10,17,18,9); line(26,17,18,9) }
                 "Dictate" -> {
                     drawRoundRect(color, point(14,7), Size(8*unit,14*unit), CornerRadius(4*unit), Stroke(pen))
