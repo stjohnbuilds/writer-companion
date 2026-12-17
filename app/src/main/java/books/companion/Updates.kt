@@ -9,13 +9,9 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -31,6 +27,11 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
     private var step by mutableStateOf(Step.Closed)
     private var problem by mutableStateOf("")
     private var percent by mutableIntStateOf(0)
+
+    fun stop() {
+        job?.cancel()
+        step = Step.Closed
+    }
 
     fun checkLatest() {
         if (job?.isActive == true) return
@@ -67,11 +68,11 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
     }
 
     @Composable
-    fun Prompt(activity: ComponentActivity) {
-        if (step == Step.Closed) return
+    fun Screen(activity: ComponentActivity, back: () -> Unit) {
         val close = {
             job?.cancel()
             step = Step.Closed
+            back()
         }
         var launch by remember { mutableStateOf(false) }
         val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -98,41 +99,36 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
                 problem = "Android couldn’t open the installer. Check your installation permissions."
             }
         }
-        AlertDialog(onDismissRequest = close, title = { Text("Updates") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Text("Installed  ·  ${BuildConfig.VERSION_NAME}")
-                    when(step) {
-                        Step.Checking -> { Text("Checking for updates…"); LinearProgressIndicator() }
-                        Step.Current -> Text("You’re up to date.")
-                        Step.Offered -> release?.let { Text("Version ${it.version} is available · ${it.size / 1000000} MB. Android will ask you to confirm installation.") }
-                        Step.Loading -> {
-                            Text(if (percent == 100) "Verifying update…" else "Downloading · $percent%")
-                            LinearProgressIndicator(progress = { percent / 100f })
-                        }
-                        Step.Ready -> Text("Verified update ready.")
-                        else -> Unit
-                    }
-                    if (problem.isNotEmpty()) Text(problem, color=MaterialTheme.colorScheme.error)
+        Page("Updates", close) {
+            Text("Installed  ·  ${BuildConfig.VERSION_NAME}")
+            when (step) {
+                Step.Checking, Step.Closed -> { Text("Checking for updates…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                Step.Current -> Text("You’re up to date.")
+                Step.Offered -> release?.let { Text("Version ${it.version} is available · ${it.size / 1000000} MB. Android will ask you to confirm installation.") }
+                Step.Loading -> {
+                    Text(if (percent == 100) "Verifying update…" else "Downloading · $percent%")
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
                 }
-            },
-            dismissButton = { TextButton(onClick = close) { Text(if (step == Step.Current) "Done" else "Cancel") } },
-            confirmButton = {
-                when (step) {
-                    Step.Offered -> Button(onClick = ::download) { Text("Update") }
-                    Step.Ready -> Button(onClick = { launch = true }) { Text("Install") }
-                    Step.Failed -> Button(onClick = ::checkLatest) { Text("Retry") }
-                    else -> Unit
-                }
-            })
+                Step.Ready -> Text("Verified update ready.")
+                else -> Unit
+            }
+            if (problem.isNotEmpty()) Text(problem, color = MaterialTheme.colorScheme.error)
+            when (step) {
+                Step.Offered -> Button(onClick = ::download) { Text("Update") }
+                Step.Ready -> Button(onClick = { launch = true }) { Text("Install") }
+                Step.Failed -> Button(onClick = ::checkLatest) { Text("Retry") }
+                else -> Unit
+            }
+        }
     }
 }
 
+// Settings > Updates: checks as soon as it opens, and stops everything when it closes.
 @Composable
-internal fun UpdatesButton(enabled: Boolean) {
+internal fun UpdatesPage(back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val model = remember(activity) { ViewModelProvider(activity)[Updates::class.java] }
-    val focus = LocalFocusManager.current
-    NavigationRow("Updates", enabled = enabled) { focus.clearFocus(); model.checkLatest() }
-    model.Prompt(activity)
+    LaunchedEffect(Unit) { model.checkLatest() }
+    DisposableEffect(Unit) { onDispose { model.stop() } }
+    model.Screen(activity, back)
 }

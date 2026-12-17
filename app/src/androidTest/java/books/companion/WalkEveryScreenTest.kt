@@ -58,6 +58,9 @@ class WalkEveryScreenTest {
         rule.onNode(hasSetTextAction() and hasText(label)).performTextInput(text)
     }
 
+    // The arrow at the left of every full-screen page's top bar.
+    private fun goBack() { rule.onNodeWithContentDescription("Back").performClick() }
+
     // The project name in the header ends with a small arrow; the message box also says "Writer Manager".
     private fun openProject() { rule.onNodeWithText("▾", substring = true).performClick() }
 
@@ -73,7 +76,7 @@ class WalkEveryScreenTest {
         openProject()
         type("New project name", "Test project " + System.currentTimeMillis())
         tap("Create")
-        tap("Close")
+        goBack()
         requireNotNull(scenario).onActivity { activity ->
             val documents = ViewModelProvider(activity)[DocumentAccess::class.java]
             documents.addDoc(documents.projectId, ProjectDoc("testdoc000000001", "Book Draft$TEST_SUFFIX"), "test-owner")
@@ -160,6 +163,8 @@ class WalkEveryScreenTest {
             back()
             tap("Local")
             shot("local-empty")
+            tap("Add connection")
+            shot("local-new")
         }
 
         step("updates") {

@@ -1,0 +1,73 @@
+package books.companion
+
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+// Rule is: every screen past the chat is a real full screen with a top app bar and the system Back button.
+// Dialogs are only for confirmations. The place a screen sits in is one saved path such as "settings/connections".
+
+// A full screen with a top bar. The arrow does what system Back does, so both always agree.
+// systemBack = false lets a screen handle system Back itself (for example to step out of an edit first).
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Page(title: String, back: () -> Unit, padded: Boolean = true, systemBack: Boolean = true,
+                  content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(enabled = systemBack, onBack = back)
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    Scaffold(Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.surface, topBar = {
+        TopAppBar(
+            title = { Text(title, fontFamily = FontFamily.Serif, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                IconButton(onClick = { dispatcher?.onBackPressed() ?: back() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
+    }) { inner ->
+        Column(Modifier.padding(inner).consumeWindowInsets(inner).imePadding()
+            .verticalScroll(rememberScrollState()).then(if (padded) Modifier.padding(16.dp) else Modifier),
+            verticalArrangement = Arrangement.spacedBy(if (padded) 12.dp else 0.dp), content = content)
+    }
+}
+
+// Rule is: screenshots are blocked only while a key is being typed, and never in debug builds,
+// so the build server can photograph every screen.
+@Composable
+internal fun SecureWhile(on: Boolean) {
+    val window = (LocalActivity.current as ComponentActivity).window
+    DisposableEffect(on) {
+        val apply = on && !BuildConfig.DEBUG
+        if (apply) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { if (apply) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}
+
+// The router: one saved path decides which screen shows. An empty path is the chat.
+@Composable
+internal fun Pages(where: String, vm: Writer, documents: DocumentAccess, go: (String) -> Unit, pop: () -> Unit) {
+    when (where) {
+        "settings" -> SettingsPage(vm, go, pop)
+        "settings/connections" -> ConnectionsPage(vm, go, pop)
+        "settings/connections/openrouter" -> OpenRouterPage(vm, pop)
+        "settings/connections/local" -> LocalPage(vm, go, pop)
+        "settings/connections/local/edit" -> LocalEditPage(vm, pop)
+        "settings/updates" -> UpdatesPage(pop)
+        "project" -> ProjectPage(documents, pop)
+        "send" -> SendPage(vm, documents, pop)
+        else -> LaunchedEffect(where) { pop() }
+    }
+}

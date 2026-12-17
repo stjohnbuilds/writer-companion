@@ -74,8 +74,8 @@ private fun WriterScreen(vm: Writer) {
     val activity = LocalActivity.current as ComponentActivity
     val documents = remember(activity) { androidx.lifecycle.ViewModelProvider(activity)[DocumentAccess::class.java] }
     val focus = LocalFocusManager.current
-    var settings by rememberSaveable { mutableStateOf(false) }
-    var projectDialog by rememberSaveable { mutableStateOf(false) }
+    // Which screen shows: an empty path is the chat, anything else is a page (see Pages.kt).
+    var where by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(vm.active.id, documents.busy) { documents.enter(vm.active.id) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (it) vm.record() else vm.message = "Allow microphone access in Android settings to dictate."
@@ -88,9 +88,17 @@ private fun WriterScreen(vm: Writer) {
     var picking by remember { mutableStateOf(false) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val openSettings = { focus.clearFocus(); settings = true }
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = !picking && (drawer.isOpen || vm.canSwitch),
+    val go = { next: String ->
+        focus.clearFocus()
+        scope.launch { drawer.snapTo(DrawerValue.Closed) }
+        where = next
+    }
+    val pop = { where = if ('/' in where) where.substringBeforeLast('/') else "" }
+    val openSettings = { go("settings") }
+    stateHolder.SaveableStateProvider(where.ifEmpty { "chat" }) {
+    if (where.isNotEmpty()) Pages(where, vm, documents, go, pop)
+    else ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = !picking && (drawer.isOpen || vm.canSwitch),
         drawerContent = {
             ChatDrawer(vm, openSettings) { id ->
                 focus.clearFocus()
@@ -125,7 +133,7 @@ private fun WriterScreen(vm: Writer) {
                             color = MaterialTheme.colorScheme.primary, fontSize = titleSize,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
-                                .clickable(enabled = vm.canSwitch && !documents.busy) { focus.clearFocus(); projectDialog = true }
+                                .clickable(enabled = vm.canSwitch && !documents.busy) { go("project") }
                                 .padding(start = if (narrow) 0.dp else 8.dp))
                         if (!drawer.isOpen && vm.route != Route.Local && Route.entries.count { it != Route.Local } > 1)
                             Control("Switch model", !vm.sending && !vm.busy) {
@@ -150,7 +158,7 @@ private fun WriterScreen(vm: Writer) {
                     if (vm.currentReply != null) {
                         TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
                     }
-                    key(vm.active.id) { DocBar(vm, documents) }
+                    key(vm.active.id) { DocBar(vm, documents) { go("send") } }
                     key(vm.active.id) { Composer(vm, height, onRecord = {
                         focus.clearFocus()
                         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
@@ -164,8 +172,7 @@ private fun WriterScreen(vm: Writer) {
             }
         }
     }
-    if (settings) Settings(vm) { settings = false }
-    if (projectDialog) ProjectDialog(documents) { projectDialog = false }
+    }
     if (vm.confirming) AlertDialog(onDismissRequest = { vm.confirming = false },
         title = { Text("Send to " + vm.route.label + "?") },
         text = { Text(if (vm.route == Route.Local) "Send this message and recent local context to your configured private server?" else "This uses OpenRouter credits. Each send includes your message and up to eight recent exchanges with this model. Audio stays on this phone.") },

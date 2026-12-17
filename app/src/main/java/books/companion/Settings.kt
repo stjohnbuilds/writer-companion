@@ -16,37 +16,36 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 
 @Composable
-internal fun Settings(vm: Writer, close: () -> Unit) {
+internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     var clearing by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = close, title = { Text("Settings") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                ConnectionsButton(vm)
-                Spacer(Modifier.height(8.dp))
-                UpdatesButton(!vm.sending)
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(vm.darkMode, role = Role.Switch,
-                    onValueChange = vm::changeTheme).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dark mode", Modifier.weight(1f))
-                    Switch(checked = vm.darkMode, onCheckedChange = null)
-                }
-                if (vm.history.isNotEmpty()) {
-                    TextButton(onClick = { clearing = true }, enabled = vm.canSwitch && !vm.sending) { Text("Clear conversation") }
-                }
-            }
-        }, dismissButton = {
-            Text("Version " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
-        }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+    val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    Page("Settings", back, padded = false) {
+        NavigationRow("Connections") { go("settings/connections") }
+        NavigationRow("Updates", enabled = !vm.sending) { go("settings/updates") }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        ListItem(headlineContent = { Text("Dark mode") }, colors = transparent,
+            trailingContent = { Switch(checked = vm.darkMode, onCheckedChange = null) },
+            modifier = Modifier.fillMaxWidth().toggleable(vm.darkMode, role = Role.Switch, onValueChange = vm::changeTheme))
+        if (vm.history.isNotEmpty()) {
+            val enabled = vm.canSwitch && !vm.sending
+            ListItem(headlineContent = { Text("Clear conversation", color = MaterialTheme.colorScheme.error) },
+                colors = transparent,
+                modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .38f)
+                    .clickable(enabled = enabled, role = Role.Button) { clearing = true })
+        }
+        Text("Version " + BuildConfig.VERSION_NAME, Modifier.padding(16.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
         title = { Text("Clear conversation?") },
         text = { Text("Delete sent messages and replies from this phone? Unsent text will stay.") },
-        confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; close() }) { Text("Clear") } },
+        confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; back() }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })
 }
 
@@ -80,16 +79,14 @@ internal fun ModelPicker(vm: Writer, position: Modifier, close: () -> Unit) {
     LaunchedEffect(Unit) { selected.requestFocus() }
 }
 
+// A standard list row with a chevron. Every row that opens another screen uses this.
 @Composable
 internal fun NavigationRow(label: String, detail: String = "", enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled, shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) .80f else .3f)),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
-        }
-        Text("›", style = MaterialTheme.typography.headlineSmall)
-    }
+    ListItem(
+        headlineContent = { Text(label) },
+        supportingContent = if (detail.isEmpty()) null else ({ Text(detail) }),
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else .38f)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick))
 }

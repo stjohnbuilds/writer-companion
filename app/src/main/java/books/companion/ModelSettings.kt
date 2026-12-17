@@ -8,15 +8,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -71,51 +67,53 @@ internal class ModelSettings(app: Application) : AndroidViewModel(app) {
 }
 
 @Composable
-internal fun ConnectionsButton(vm: Writer) {
+private fun rememberModel(): ModelSettings {
     val owner = androidx.activity.compose.LocalActivity.current as androidx.activity.ComponentActivity
-    val focus = LocalFocusManager.current
-    var open by rememberSaveable { mutableStateOf(false) }
-    NavigationRow("Connections") { focus.clearFocus(); open = true }
-    if (!open) return
-    val model = remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
-    var page by rememberSaveable { mutableStateOf("") }
-    val back = {
-        if (!model.loading) {
-            if (page.isEmpty()) open = false else page = if (page == "Local connection") "Local" else ""
-        }
+    return remember(owner) { androidx.lifecycle.ViewModelProvider(owner)[ModelSettings::class.java] }
+}
+
+// Settings > Connections: one row per kind of connection, with its state.
+@Composable
+internal fun ConnectionsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
+    val model = rememberModel()
+    val local = vm.route == Route.Local
+    Page("Connections", back, padded = false) {
+        NavigationRow("OpenRouter", if (!local && model.hostedState == KeyState.Saved)
+            "Active · " + vm.route.label else model.hostedState.label) { go("settings/connections/openrouter") }
+        NavigationRow("Local", if (local && model.servers.active != null)
+            "Active · " + model.servers.active?.name else model.localState.label) { go("settings/connections/local") }
     }
-    Dialog(onDismissRequest = back, properties = DialogProperties(
-        securePolicy = screenSecurity, usePlatformDefaultWidth = false,
-        dismissOnClickOutside = false
-    )) {
-        Surface(Modifier.imePadding().padding(12.dp).widthIn(max=420.dp).fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge) {
-            key(page) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(page.ifEmpty { "Connections" }, style = MaterialTheme.typography.headlineSmall)
-                    val local = vm.route == Route.Local
-                    if (page.isEmpty()) {
-                        NavigationRow("OpenRouter", if (!local && model.hostedState == KeyState.Saved)
-                            "Active · " + vm.route.label else model.hostedState.label) { page = "OpenRouter" }
-                        NavigationRow("Local", if (local && model.servers.active != null)
-                            "Active · " + model.servers.active?.name else model.localState.label) { page = "Local" }
-                        TextButton(onClick = back) { Text("Done") }
-                    } else if (model.loading) Text("Checking…")
-                    else if (vm.sending) {
-                        Text("Wait for replies to finish before changing connections.")
-                        TextButton(onClick = back) { Text("Back") }
-                    } else if (page == "Local") {
-                        LocalList(model, vm, back) { id -> model.target(id); page = "Local connection" }
-                    } else ConnectionDetail(page == "Local connection", model, vm, back)
-                }
-            }
-        }
+}
+
+@Composable
+internal fun OpenRouterPage(vm: Writer, back: () -> Unit) = ConnectionDetail(false, rememberModel(), vm, back)
+
+@Composable
+internal fun LocalEditPage(vm: Writer, back: () -> Unit) = ConnectionDetail(true, rememberModel(), vm, back)
+
+@Composable
+internal fun LocalPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
+    val model = rememberModel()
+    Page("Local", { if (!model.loading) back() }, padded = false) {
+        if (model.loading) Text("Checking…", Modifier.padding(16.dp))
+        else if (vm.sending) Text("Wait for replies to finish before changing connections.", Modifier.padding(16.dp))
+        else LocalList(model, vm) { id -> model.target(id); go("settings/connections/local/edit") }
     }
 }
 
 @Composable
 private fun ConnectionDetail(local: Boolean, model: ModelSettings, vm: Writer, back: () -> Unit) {
+    val title = if (local) model.profile?.name?.takeIf { it.isNotBlank() } ?: "Local connection" else "OpenRouter"
+    // While a save is running or a reply is coming, this page owns Back; otherwise the body steps out of an edit first.
+    Page(title, { if (!model.loading) back() }, systemBack = model.loading || vm.sending) {
+        if (model.loading) Text("Checking…")
+        else if (vm.sending) Text("Wait for replies to finish before changing connections.")
+        else ConnectionBody(local, model, vm, back)
+    }
+}
+
+@Composable
+private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, back: () -> Unit) {
     val state = if (!local) model.hostedState else if (model.profile == null) KeyState.Empty else KeyState.Saved
     val selected = if (local) vm.route == Route.Local && model.servers.activeId == model.target else vm.route != Route.Local
     val keyboard = LocalFocusManager.current
@@ -135,6 +133,7 @@ private fun ConnectionDetail(local: Boolean, model: ModelSettings, vm: Writer, b
         else back()
     }
     BackHandler(onBack = cancel)
+    SecureWhile(editing)
     if (model.error) Text("Couldn’t save this change. Check your settings.", color = MaterialTheme.colorScheme.error)
     when {
         removing -> {
@@ -198,7 +197,7 @@ private fun ConnectionDetail(local: Boolean, model: ModelSettings, vm: Writer, b
             TextButton(onClick = { removing = true }) { Text(if (local) "Remove connection" else "Remove key",color=MaterialTheme.colorScheme.error) }
         }
     }
-    TextButton(onClick = cancel) { Text(if (editing || removing) "Cancel" else "Back") }
+    if (editing || removing) TextButton(onClick = cancel) { Text("Cancel") }
 }
 
 @Composable
@@ -238,7 +237,7 @@ private fun LocalModelField(address: String, token: String, id: String, select: 
 }
 
 @Composable
-private fun LocalList(model: ModelSettings, vm: Writer, back: () -> Unit, edit: (String) -> Unit) {
+private fun LocalList(model: ModelSettings, vm: Writer, edit: (String) -> Unit) {
     val active = model.servers.active
     if (model.localState == KeyState.Unreadable) {
         var confirm by remember { mutableStateOf(false) }
@@ -255,5 +254,4 @@ private fun LocalList(model: ModelSettings, vm: Writer, back: () -> Unit, edit: 
             }
         }
     }
-    TextButton(onClick = back) { Text("Back") }
 }
