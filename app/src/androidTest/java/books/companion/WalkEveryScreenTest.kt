@@ -58,7 +58,15 @@ class WalkEveryScreenTest {
         rule.onNode(hasSetTextAction() and hasText(label)).performTextInput(text)
     }
 
-    private fun openProject() { rule.onNodeWithText("Writer Manager", substring = true).performClick() }
+    // The project name in the header ends with a small arrow; the message box also says "Writer Manager".
+    private fun openProject() { rule.onNodeWithText("▾", substring = true).performClick() }
+
+    // The drawer keeps its own Settings button off screen, so pick the one that is on screen.
+    private fun openSettings() {
+        rule.onAllNodesWithContentDescription("Settings")
+            .filter(SemanticsMatcher("is on screen") { it.positionInWindow.x >= 0f })
+            .onFirst().performClick()
+    }
 
     // Gives the open chat a new project holding two Docs, with no Google sign-in.
     private fun seed() {
@@ -136,7 +144,7 @@ class WalkEveryScreenTest {
         }
 
         step("settings") {
-            rule.onNodeWithContentDescription("Settings").performClick()
+            openSettings()
             shot("settings")
             tap("Dark mode")
             shot("settings-dark")
@@ -144,7 +152,7 @@ class WalkEveryScreenTest {
         }
 
         step("connections") {
-            rule.onNodeWithContentDescription("Settings").performClick()
+            openSettings()
             tap("Connections")
             shot("connections")
             tap("OpenRouter")
@@ -155,7 +163,7 @@ class WalkEveryScreenTest {
         }
 
         step("updates") {
-            rule.onNodeWithContentDescription("Settings").performClick()
+            openSettings()
             tap("Updates")
             Thread.sleep(4000)
             shot("updates")
