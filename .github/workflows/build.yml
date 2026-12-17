@@ -214,11 +214,25 @@ jobs:
         with:
           persist-credentials: false
 
+      # Rule is: the screen walk keeps its own saved copy of the Gradle libraries, because it needs
+      # test libraries the build job never downloads, and fetching them again on every push made the
+      # public library site refuse with "too many requests". Only when no copy of its own exists yet
+      # does it start from the build job's copy.
+      - name: Restore Gradle libraries
+        id: gradle-libs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-screens-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-screens-${{ runner.os }}-
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-          cache: gradle
+          cache: ${{ steps.gradle-libs.outputs.cache-matched-key == '' && 'gradle' || '' }}
 
       - name: Android SDK pieces
         run: |
@@ -256,6 +270,16 @@ jobs:
           heap-size: 576M
           disable-animations: true
           script: .github/scripts/walk.sh
+
+      # Rule is: the copy is saved only after a walk that passed, so a copy missing libraries is never kept.
+      - name: Save Gradle libraries
+        if: steps.gradle-libs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-libs.outputs.cache-primary-key }}
 
       - name: Keep the screenshots
         if: always()

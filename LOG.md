@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Screen walk no longer fails on download limits
+
+Rule is: the screen walk keeps its own saved copy of the libraries it downloads and saves it only after a walk that passed. It needs test libraries the build job never fetches, and fetching them again on every push made the public library site refuse with "too many requests", so the walk failed at random and then passed on a re-run. If the site still refuses, the walk waits two minutes and tries once more.
+
 ## 16 December 2026 — Layout pass, round 7
 
 Rule is: while dictating, the screen says in words what each control does, and Send waits until dictation has stopped so stopping, cancelling and sending cannot be confused. A status word means one thing across the app: Active for the connection in use, Saved for one that is stored but not in use, Not set up for none; Saved is never described as Connected because it has not been tested.
