@@ -34,6 +34,9 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false); private set
     var notice by mutableStateOf(""); private set
     var problem by mutableStateOf(false); private set                       // the notice reports a failure, not a result
+    private var lastSent by mutableStateOf(prefs.getString("sent.last","").orEmpty())  // Doc and text of the latest send
+    // True when exactly this text already went to the chosen Doc, so a second tap cannot add it twice.
+    fun alreadySent(text: String) = doc != null && lastSent == "${doc?.id}|${text.hashCode()}"
     var projects by mutableStateOf(projectsFromJson(prefs.getString("projects","").orEmpty())); private set
     var projectId by mutableStateOf(""); private set
     var chapterList by mutableStateOf<List<Part>>(emptyList()); private set // loaded on request, not stored
@@ -164,8 +167,13 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
         problem = text.isNotEmpty()
     }
     // The screen walk uses these two to show states that need a signed-in Google account.
-    internal fun walkChapters(parts: List<Part>) { chapterList = parts }
-    internal fun walkSent() { reversible = true; problem = false; notice = "Saved in Google Docs. Your words and marks match." }
+    internal fun walkChapters(parts: List<Part>) { chapterList = parts; notice = ""; problem = false }
+    internal fun walkSent(text: String) {
+        reversible = true; problem = false; lastSent = "${doc?.id}|${text.hashCode()}"
+        notice = "Added to the end of “${chapter?.path ?: "Chapter 2"}”."
+    }
+    internal fun walkRemoved() { forgetUndo(); lastSent = ""; problem = false; notice = "Sent text removed." }
+    internal fun walkBusy(on: Boolean) { busy = on }
 
     fun finish(result: AuthorizationResult) {
         val task = job ?: return
@@ -208,7 +216,10 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
                             .putString("undo.revision",sent.revision).putInt("undo.from",sent.from).putInt("undo.to",sent.to)
                             .putInt("undo.before",sent.before).apply()
                         reversible = true
-                        notice = "Saved in Google Docs. Your words and marks match."
+                        val place = chapterList.firstOrNull { it.id == task.tab }?.path ?: chapter?.path
+                        notice = if (place.isNullOrEmpty()) "Added to the end of the Doc." else "Added to the end of “$place”."
+                        lastSent = "$target|${task.text.hashCode()}"
+                        prefs.edit().putString("sent.last", lastSent).apply()
                     }
                     DocJob.Undo -> {
                         if (owner != prefs.getString("undo.owner",null))
@@ -219,6 +230,8 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
                         val inTab = prefs.getString("undo.tab","").orEmpty()
                         withContext(Dispatchers.IO) { api.undo(inDoc,inTab,sent) }
                         forgetUndo()
+                        lastSent = ""
+                        prefs.edit().remove("sent.last").apply()
                         notice = "Sent text removed."
                     }
                 }

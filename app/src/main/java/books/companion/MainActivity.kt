@@ -4,6 +4,7 @@ import android.Manifest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.lifecycleScope
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
                 primary = Color(0xff503657), surface = Color(0xfffffaf4), onSurface = Color(0xff302437),
                 surfaceVariant = Color(0xfff1e8ef), onSurfaceVariant = Color(0xff736775),
                 secondaryContainer = Color(0xfff1e8ef), onSecondaryContainer = Color(0xff302437),
-                outlineVariant = Color(0xffe1d5df), error = Color(0xff9a354d)
+                outline = Color(0xff7a6a82), outlineVariant = Color(0xffe1d5df), error = Color(0xff9a354d)
             )
             // The system bars sit on the page colour, with no white strip under the buttons.
             SideEffect {
@@ -82,8 +83,16 @@ private fun WriterScreen(vm: Writer) {
     // Which screen shows: an empty path is the chat, anything else is a page (see Pages.kt).
     var where by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(vm.active.id, documents.busy) { documents.enter(vm.active.id) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) vm.record() else vm.message = "Allow microphone access in Android settings to dictate."
+        if (it) vm.record() else scope.launch {
+            val answer = snackbar.showSnackbar("Dictation needs the microphone.", actionLabel = "Open settings",
+                duration = SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) activity.startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + activity.packageName)))
+        }
     }
     DisposableEffect(vm.busy) {
         val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -91,7 +100,6 @@ private fun WriterScreen(vm: Writer) {
         onDispose { activity.window.clearFlags(flag) }
     }
     var projectMenu by remember { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
     val model = rememberModel()
     // With nothing saved for the chosen model, sending opens the key screen instead of asking to confirm.
     // Passing problems appear as a snackbar with one action instead of a text button in the layout.
@@ -108,7 +116,6 @@ private fun WriterScreen(vm: Writer) {
     }
     val keyMissing = if (vm.route == Route.Local) model.localState == KeyState.Empty else model.hostedState == KeyState.Empty
     val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     val stateHolder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val go = { next: String ->
         focus.clearFocus()

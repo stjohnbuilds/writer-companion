@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -69,7 +70,7 @@ private fun ProjectTitle(vm: Writer, documents: DocumentAccess, open: Boolean, s
             DropdownMenuItem(text = { Text("New project…") }, leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
                 onClick = { show(false); go("newproject") })
             if (project != null) DropdownMenuItem(text = { Text("Docs in this project…") },
-                leadingIcon = { Spacer(Modifier.size(24.dp)) }, onClick = { show(false); go("docs") })
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) }, onClick = { show(false); go("docs") })
         }
     }
 }

@@ -197,8 +197,8 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
         else -> {
             if (state == KeyState.Saved) {
                 if (local) Text(model.profile?.name.orEmpty() + "\n" + model.address + "\n" + model.modelId)
-                else Text("Key saved on this phone.")
-                if (selected) Text("Active connection", color = MaterialTheme.colorScheme.primary)
+                else Text("Key saved on this phone." + if (selected) " This is the active connection." else "")
+                if (selected) { if (local) Text("This is the active connection.") }
                 else Button(onClick = {
                     if (local) model.update(model.servers.select(model.target)) { vm.choose(Route.Local); back() }
                     else { vm.choose(vm.hostedRoute); back() }
@@ -207,7 +207,9 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
                 }
             } else Text("Unable to read this connection. Replace or remove it.")
             OutlinedAction(onClick = { editing = true }) { Text(if (local) "Edit connection" else "Replace key") }
-            TextButton(onClick = { removing = true }) { Text(if (local) "Remove connection" else "Remove key",color=MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { removing = true }, contentPadding = PaddingValues(0.dp)) {
+                Text(if (local) "Remove connection" else "Remove key", color = MaterialTheme.colorScheme.error)
+            }
         }
     }
 }

@@ -24,9 +24,12 @@ import androidx.compose.ui.graphics.Color
 @Composable
 internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     var clearing by remember { mutableStateOf(false) }
+    val model = rememberModel()
+    val connected = if (vm.route == Route.Local) model.servers.active != null else model.hostedState == KeyState.Saved
+    val checking = model.hostedState == KeyState.Loading || model.localState == KeyState.Loading
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page("Settings", back, padded = false) {
-        NavigationRow("Connect a model") { go("settings/connections") }
+        NavigationRow("Connect a model", if (checking) "" else if (connected) "Connected" else "Not set up") { go("settings/connections") }
         NavigationRow("Updates", "Version " + BuildConfig.VERSION_NAME, enabled = !vm.sending) { go("settings/updates") }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ListItem(headlineContent = { Text("Dark mode") }, colors = transparent,

@@ -78,10 +78,12 @@ class WalkEveryScreenTest {
     private fun seed(project: String = "Test project " + System.currentTimeMillis(),
                      first: String = "Book Draft", second: String = "Notes") {
         newProject(project)
+        // Each seeded Doc is new to the app, so no chapter is remembered for it and the chapter list loads from scratch.
+        val tag = System.currentTimeMillis()
         requireNotNull(scenario).onActivity { activity ->
             val documents = ViewModelProvider(activity)[DocumentAccess::class.java]
-            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000001", first + TEST_SUFFIX), "test-owner")
-            documents.addDoc(documents.projectId, ProjectDoc("testdoc000000002", second + TEST_SUFFIX), "test-owner")
+            documents.addDoc(documents.projectId, ProjectDoc("testdoc${tag}a", first + TEST_SUFFIX), "test-owner")
+            documents.addDoc(documents.projectId, ProjectDoc("testdoc${tag}b", second + TEST_SUFFIX), "test-owner")
         }
         rule.waitForIdle()
     }
@@ -90,6 +92,11 @@ class WalkEveryScreenTest {
         val box = rule.onNode(hasContentDescription("Message"))
         box.performTextClearance()
         box.performTextInput(text)
+    }
+
+    private fun docs(action: DocumentAccess.() -> Unit) {
+        requireNotNull(scenario).onActivity { action(ViewModelProvider(it)[DocumentAccess::class.java]) }
+        rule.waitForIdle()
     }
 
     @After fun closeApp() { scenario?.let { runCatching { it.close() } } }
@@ -174,23 +181,25 @@ class WalkEveryScreenTest {
             tap("Send to Doc")
             Thread.sleep(2500)
             shot("send-page-google-error")
-            requireNotNull(scenario).onActivity { activity ->
-                ViewModelProvider(activity)[DocumentAccess::class.java]
-                    .walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"), Part("t.3", "Chapter 3")))
-            }
-            rule.waitForIdle()
+            docs { walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"), Part("t.3", "Chapter 3"))) }
             shot("send-page-chapters-loaded")
             rule.onNodeWithTag("dropdown:Chapter").performClick()
             shot("send-page-chapter-menu")
             tap("Chapter 2")
             shot("send-page-chapter-picked")
-            requireNotNull(scenario).onActivity { activity ->
-                ViewModelProvider(activity)[DocumentAccess::class.java].walkSent()
-            }
-            rule.waitForIdle()
+            docs { walkBusy(true) }
+            shot("send-page-working")
+            docs { walkBusy(false) }
+            docs { walkSent("A short test line.") }
             shot("send-page-sent")
+            tap("Remove sent text")
+            shot("send-page-remove-confirm")
+            tap("Cancel")
+            docs { walkRemoved() }
+            shot("send-page-after-remove")
+            docs { walkSent("A short test line.") }
             tap("Done")
-            shot("chat-after-send")
+            shot("chat-after-send-same-words")
         }
 
         step("long-names") {
@@ -237,7 +246,12 @@ class WalkEveryScreenTest {
             rule.onNodeWithContentDescription("Settings").performClick()
             tap("Updates")
             Thread.sleep(4000)
-            shot("updates")
+            shot("updates-live-check")
+            for (state in listOf("current", "offered", "loading", "failed")) {
+                requireNotNull(scenario).onActivity { ViewModelProvider(it)[Updates::class.java].walkState(state) }
+                rule.waitForIdle()
+                shot("updates-$state")
+            }
         }
 
         step("drawer-with-chats") {
@@ -261,6 +275,75 @@ class WalkEveryScreenTest {
             shot("chat-delete-confirm")
         }
 
+        step("dark-mode-send") {
+            try {
+                requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].changeTheme(true) }
+                rule.waitForIdle()
+                seed()
+                shot("dark-chat")
+                typeMessage("A short test line.")
+                tap("Send to Doc")
+                Thread.sleep(2500)
+                shot("dark-send-page-error")
+                docs { walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"))) }
+                docs { walkSent("A short test line.") }
+                shot("dark-send-page-sent")
+            } finally {
+                runCatching { requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].changeTheme(false) } }
+            }
+        }
+
+        step("large-text") {
+            try {
+                device.executeShellCommand("settings put system font_scale 1.3")
+                launch()
+                rule.onNodeWithContentDescription("Chats").performClick()
+                tap("New chat")
+                shot("large-text-get-started")
+                seed()
+                typeMessage("A short test line.")
+                shot("large-text-chat-doc-bar")
+                tap("Send to Doc")
+                Thread.sleep(2500)
+                shot("large-text-send-page-error")
+                docs { walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"))) }
+                docs { walkSent("A short test line.") }
+                shot("large-text-send-page-sent")
+            } finally {
+                device.executeShellCommand("settings put system font_scale 1.0")
+            }
+        }
+
+        step("long-lists") {
+            val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+            val db = Notebook(app)
+            repeat(25) { i ->
+                val chat = Draft()
+                val turn = db.submit(Exchange("Chat number ${i + 1} about the harbour town", "", "test-model", "test-account"), chat)
+                db.complete(chat.id, turn.seq, "A short test reply.")
+            }
+            launch()
+            seed()
+            docs {
+                for (i in 3..25) addDoc(projectId, ProjectDoc("testdoc%015d".format(i), "Chapter notes number $i$TEST_SUFFIX"), "test-owner")
+            }
+            openProjectMenu()
+            tap("Docs in this project…")
+            shot("docs-list-25")
+            goBack()
+            typeMessage("A short test line.")
+            tap("Send to Doc")
+            Thread.sleep(2500)
+            docs { walkChapters((1..35).map { Part("t.$it", "Chapter $it") }) }
+            rule.onNodeWithTag("dropdown:Chapter").performClick()
+            shot("chapter-menu-35")
+        }
+
+        step("long-drawer") {
+            rule.onNodeWithContentDescription("Chats").performClick()
+            shot("drawer-25-chats")
+        }
+
         step("key-saved") {
             rule.onNodeWithContentDescription("Settings").performClick()
             tap("Connect a model")
@@ -270,6 +353,17 @@ class WalkEveryScreenTest {
             tap("Save key")
             Thread.sleep(1500)
             shot("openrouter-key-saved")
+        }
+
+        step("after-key") {
+            shot("chat-after-key")
+            rule.onNodeWithContentDescription("Settings").performClick()
+            shot("settings-connected")
+            tap("Connect a model")
+            shot("connect-a-model-connected")
+            tap("OpenRouter")
+            tap("Remove key")
+            shot("openrouter-remove-confirm")
         }
 
         assertTrue("Steps that failed:\n" + problems.joinToString("\n"), problems.isEmpty())

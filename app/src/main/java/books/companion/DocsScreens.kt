@@ -45,7 +45,8 @@ import com.google.android.gms.auth.api.identity.Identity
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> Dropdown(label: String, value: String, options: List<Pair<String, T>>,
-                         enabled: Boolean = true, current: T? = null, onPick: (T) -> Unit) {
+                         enabled: Boolean = true, current: T? = null, footer: Pair<String, () -> Unit>? = null,
+                         onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open && enabled, onExpandedChange = { if (enabled) open = it }) {
         OutlinedTextField(value = value, onValueChange = {}, readOnly = true, singleLine = true, enabled = enabled,
@@ -57,6 +58,10 @@ private fun <T> Dropdown(label: String, value: String, options: List<Pair<String
             options.forEach { (text, item) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { onPick(item); open = false },
                     leadingIcon = { if (item == current) Icon(Icons.Default.Check, contentDescription = "Current") else Spacer(Modifier.size(24.dp)) })
+            }
+            footer?.let { (text, action) ->
+                if (options.isNotEmpty()) HorizontalDivider()
+                DropdownMenuItem(text = { Text(text) }, onClick = { open = false; action() })
             }
         }
     }
@@ -114,10 +119,11 @@ internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit, add
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
-                AssistChip(onClick = { menu = true }, enabled = !state.busy && !state.reversible,
-                    modifier = Modifier.fillMaxWidth().testTag("dropdown:Doc"),
-                    label = { Text("Doc: " + state.doc?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) })
+                OutlinedAction(onClick = { menu = true }, enabled = !state.busy && !state.reversible,
+                    modifier = Modifier.fillMaxWidth().testTag("dropdown:Doc")) {
+                    Text("Doc: " + state.doc?.name.orEmpty(), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     project.docs.forEach { item ->
                         DropdownMenuItem(text = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -131,8 +137,8 @@ internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit, add
             }
             FilledTonalButton(onClick = { state.abort(""); openSend() },
                 enabled = vm.canSwitch && !state.busy && state.doc != null &&
-                    (state.reversible || (!vm.busy && vm.active.text.isNotBlank()))) {
-                Text(if (state.reversible) "Undo send" else "Send to Doc")
+                    (state.reversible || (!vm.busy && vm.active.text.isNotBlank() && !state.alreadySent(vm.active.text)))) {
+                Text(if (state.reversible) "Undo send" else if (state.alreadySent(vm.active.text)) "Sent" else "Send to Doc")
             }
         }
     }
@@ -149,6 +155,7 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
     // The test build only writes to Docs named for testing, so say so only when a Doc is blocked.
     val blocked = state.doc?.let { !it.name.endsWith(TEST_SUFFIX) } == true
     val composing = !state.busy && !state.reversible
+    var removing by remember { mutableStateOf(false) }
     // Leaving the send screen takes its message with it.
     DisposableEffect(Unit) { onDispose { if (!state.busy) state.abort("") } }
     // The chapter list loads by itself the first time, so there is no extra step before Send.
@@ -157,7 +164,8 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
     }
     Page("Send to Doc", { if (!state.busy) close() }, bottom = if (composing) ({
         Button(onClick = { chosen?.let { authorize(DocJob.Send(text, it.id)) } },
-            enabled = chosen != null && text.isNotBlank() && !blocked, modifier = Modifier.fillMaxWidth()) { Text("Send") }
+            enabled = chosen != null && text.isNotBlank() && !blocked && !state.alreadySent(text),
+            modifier = Modifier.fillMaxWidth()) { Text("Send") }
     }) else null) {
         Text(state.doc?.name.orEmpty(), style = MaterialTheme.typography.titleMedium)
         if (state.busy) {
@@ -165,16 +173,20 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
         } else if (state.reversible) {
             // Sent. The words can be taken back until anything else changes in the Doc.
             NoticeLine(state)
+            Button(onClick = { state.forgetUndo(); close() }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             OutlinedAction(onClick = {
                 state.doc?.let {
                     activity.startActivity(Intent(Intent.ACTION_VIEW,
                         Uri.parse("https://docs.google.com/document/d/${fileId(it.id)}/edit")))
                 }
-            }) { Text("Open in Google Docs") }
-            Button(onClick = { authorize(DocJob.Undo) }) { Text("Remove sent text") }
-            TextButton(onClick = { state.forgetUndo(); close() }) { Text("Done") }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Open in Google Docs") }
+            TextButton(onClick = { removing = true }, contentPadding = PaddingValues(0.dp)) {
+                Text("Remove sent text", color = MaterialTheme.colorScheme.error)
+            }
         } else {
+            val failedLoad = state.problem && state.chapterList.isEmpty() && chosen == null
             NoticeLine(state)
+            if (failedLoad) TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Try again") }
             if (blocked) Text("This build only writes to Docs whose title ends with “$TEST_SUFFIX”.",
                 color = MaterialTheme.colorScheme.error)
             Text("What will be sent", style = MaterialTheme.typography.labelLarge,
@@ -184,18 +196,22 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
             }
             Text("It goes in a new paragraph at the end of the chapter you choose. The chat model does not see it.",
                 style = MaterialTheme.typography.bodySmall)
-            if (state.chapterList.isNotEmpty()) {
-                Dropdown("Chapter", chosen?.path ?: "Choose a chapter", state.chapterList.map { it.path to it.id },
-                    current = chosen?.id) { id -> state.chapterList.firstOrNull { it.id == id }?.let(state::chooseChapter) }
-            } else if (chosen != null) {
-                Text("Chapter: " + chosen.path)
-                TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Change chapter") }
-            } else {
-                if (state.notice.isEmpty()) Text("Loading the Doc’s chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Try again") }
+            // One chapter field. Until the list is loaded it holds the remembered chapter, and its menu can load the rest.
+            val loaded = state.chapterList.isNotEmpty()
+            Dropdown("Chapter", chosen?.path ?: if (failedLoad) "Choose a chapter" else "Loading chapters…",
+                if (loaded) state.chapterList.map { it.path to it.id } else listOfNotNull(chosen?.let { it.path to it.id }),
+                current = chosen?.id,
+                footer = if (loaded) null else "Load the chapter list" to { authorize(DocJob.Chapters) }) { id ->
+                state.chapterList.firstOrNull { it.id == id }?.let(state::chooseChapter)
             }
         }
     }
+    if (removing) AlertDialog(onDismissRequest = { removing = false },
+        title = { Text("Remove the text you sent?") },
+        text = { Text("This takes the words you sent out of " + (chosen?.path?.let { "“$it”" } ?: "the Doc") + ". You can send them again.") },
+        confirmButton = { TextButton(onClick = { removing = false; authorize(DocJob.Undo) }) {
+            Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } })
 }
 
 // ---- 3. Projects and their Docs ----

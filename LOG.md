@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, round 4
+
+Rule is: the biggest button never does the destructive thing. On the saved page Done is the main button and removing the sent text is quiet and asks first. Words already sent to a Doc cannot be sent again until they change or are removed. Outlined buttons carry the accent colour so they do not look switched off.
+
 ## 16 December 2026 — Layout pass, stage 3b
 
 Rule is: one thing has one name. Setting up a model is called “Connect a model” in the steps, Settings, the snackbar and the rows. A problem from Google reads in plain words and is shown with a warning icon; it is cleared when the screen that asked for it closes. The Doc choice is a one-line chip, and Send to Doc is a lighter button than the composer’s send arrow.

@@ -28,6 +28,17 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
     private var problem by mutableStateOf("")
     private var percent by mutableIntStateOf(0)
 
+    // The screen walk uses this to show results that need a published release.
+    internal fun walkState(name: String) {
+        job?.cancel()
+        problem = ""
+        when (name) {
+            "current" -> step = Step.Current
+            "offered" -> { release = Release("9.9.9", 41_000_000L, ""); step = Step.Offered }
+            "loading" -> { percent = 42; step = Step.Loading }
+            "failed" -> { problem = "Couldn’t check for updates. Check your connection and try again."; step = Step.Failed }
+        }
+    }
     fun stop() {
         job?.cancel()
         step = Step.Closed

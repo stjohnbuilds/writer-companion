@@ -42,6 +42,8 @@ Rule is: separate connection management from quick model selection. Connect a mo
 
 Rule is: the chat model never sees a Doc and cannot change files; its system prompt, this file and the README say the same. Only the program writes to a Doc, and only the output of the cleaning steps, through one revision-guarded append that is read back and can be undone. Chat requests never include Doc text. This build writes only to Docs whose title ends with “ — app test”. Use explicit private connection choices with no automatic paid fallback.
 
+Rule is: the same words are never added twice to the same Doc by accident. After a send, Send to Doc stays off until the composer text changes or the sent text is removed, because a second tap would add the paragraph again. Removing sent text always asks first and names the chapter, because it changes the Doc.
+
 Rule is: every release announcement includes the version, exact taps, expected result and what to report if it differs. State when no device action is needed.
 
 Rule is: before each reliability action read the latest direction and check the existing scorecard. Work only on an agreed row with a missing result, missed target or incomplete evidence. Use the simplest existing test and verify the outcome before moving on. The eight-minute check resumes unfinished work immediately when idle and never duplicates running jobs. Pause on request, completion or a genuine blocker across all remaining work. Group minor questions. Personal recordings are excluded and must never be requested, collected or treated as a blocker. Keep this evaluation isolated from installed software and live manuscripts.
