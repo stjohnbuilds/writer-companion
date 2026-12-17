@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, round 7
+
+Rule is: while dictating, the screen says in words what each control does, and Send waits until dictation has stopped so stopping, cancelling and sending cannot be confused. A status word means one thing across the app: Active for the connection in use, Saved for one that is stored but not in use, Not set up for none; Saved is never described as Connected because it has not been tested.
+
 ## 16 December 2026 — Layout pass, round 6
 
 Rule is: an error says what happened and what to do next, in plain words. A reply that did not arrive says so and offers Try again, which sends the last question again through the same path as the send arrow, so the connect-a-model check still applies. Clearing a conversation names the conversation first.

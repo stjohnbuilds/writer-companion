@@ -29,7 +29,8 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     val checking = model.hostedState == KeyState.Loading || model.localState == KeyState.Loading
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page("Settings", back, padded = false) {
-        NavigationRow("Connect a model", if (checking) "" else if (connected) "Connected" else "Not set up") { go("settings/connections") }
+        NavigationRow("Connect a model", if (checking) "" else if (!connected) "Not set up"
+            else if (vm.route == Route.Local) "Local · " + model.servers.active?.name.orEmpty() else "OpenRouter") { go("settings/connections") }
         NavigationRow("Updates", "Version " + BuildConfig.VERSION_NAME, enabled = !vm.sending) { go("settings/updates") }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         ListItem(headlineContent = { Text("Dark mode") }, colors = transparent,
@@ -44,8 +45,13 @@ internal fun SettingsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
         }
     }
     if (clearing) AlertDialog(onDismissRequest = { clearing = false },
-        title = { Text("Clear “" + (vm.recent.firstOrNull { it.id == vm.active.id }?.title?.trim()?.replace('\n', ' ')?.take(40) ?: "this chat") + "”?") },
-        text = { Text("This deletes the messages and replies in this chat from this phone. Text you haven’t sent stays.") },
+        title = { Text("Clear this chat?") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("“" + (vm.recent.firstOrNull { it.id == vm.active.id }?.title?.trim()?.replace('\n', ' ')?.let {
+                if (it.length > 40) it.take(40) + "…" else it } ?: "This chat") + "”",
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+            Text("This deletes its messages and replies from this phone. Text you haven’t sent stays.")
+        } },
         confirmButton = { TextButton(onClick = { vm.clearHistory(); clearing = false; back() }) {
             Text("Clear", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { clearing = false }) { Text("Cancel") } })

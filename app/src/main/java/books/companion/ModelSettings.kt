@@ -23,7 +23,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 
 internal enum class KeyState(val label: String) {
-    Loading("Checking…"), Empty("Not set up"), Saved("Connected"), Unreadable("Needs attention")
+    Loading("Checking…"), Empty("Not set up"), Saved("Saved"), Unreadable("Needs attention")
 }
 
 internal class ModelSettings(app: Application) : AndroidViewModel(app) {

@@ -48,11 +48,11 @@ import com.google.android.gms.auth.api.identity.Identity
 @Composable
 private fun <T> Dropdown(label: String, value: String, options: List<Pair<String, T>>,
                          enabled: Boolean = true, current: T? = null, footer: Pair<String, () -> Unit>? = null,
-                         onPick: (T) -> Unit) {
+                         hint: String? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open && enabled, onExpandedChange = { if (enabled) open = it }) {
         OutlinedTextField(value = value, onValueChange = {}, readOnly = true, singleLine = true, enabled = enabled,
-            label = { Text(label) },
+            label = { Text(label) }, supportingText = if (hint != null) ({ Text(hint) }) else null,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open && enabled) },
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
                 .testTag("dropdown:" + label))
@@ -217,6 +217,7 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
             Dropdown("Chapter", chosen?.path ?: if (loaded || failedLoad) "Choose a chapter" else "Loading chapters…",
                 if (loaded) state.chapterList.map { it.path to it.id } else listOfNotNull(chosen?.let { it.path to it.id }),
                 current = chosen?.id,
+                hint = if (state.chapterList.size > 8) "${state.chapterList.size} chapters. Scroll the list to see them all." else null,
                 footer = if (loaded) null else "Load the chapter list" to { authorize(DocJob.Chapters) }) { id ->
                 state.chapterList.firstOrNull { it.id == id }?.let(state::chooseChapter)
             }

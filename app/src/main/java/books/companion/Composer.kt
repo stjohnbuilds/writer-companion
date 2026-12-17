@@ -58,6 +58,9 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message" })
             }
+            if (speech && vm.phase == Phase.Listening) Text("Tap the square to stop, or X to cancel.",
+                Modifier.padding(start = 9.dp, bottom = 2.dp), style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (speech) {
                     Control("Cancel dictation", vm.phase != Phase.Finishing, action = vm::cancelSpeech)
@@ -77,7 +80,7 @@ internal fun Composer(vm: Writer, height: Dp, onRecord: () -> Unit, onSend: () -
                     Spacer(Modifier.weight(1f))
                     Control("Dictate", vm.editable && !vm.failed, action = onRecord)
                 }
-                Control("Send", vm.canSend && vm.phase != Phase.Finishing, action = onSend)
+                Control("Send", vm.canSend && !speech, action = onSend)
             }
         }
     }

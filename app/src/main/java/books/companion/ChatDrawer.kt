@@ -93,7 +93,8 @@ private fun ChatRow(chat: Recent, selected: Boolean, enabled: Boolean, used: () 
     var menu by remember { mutableStateOf(false) }
     Box {
         Surface(
-            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                else if (menu) MaterialTheme.colorScheme.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
             shape = CircleShape,
             modifier = Modifier.fillMaxWidth()
                 .combinedClickable(enabled = enabled, onClick = open, onLongClick = { menu = true; used() },
@@ -105,6 +106,10 @@ private fun ChatRow(chat: Recent, selected: Boolean, enabled: Boolean, used: () 
             }
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            Text(chat.title.trim().replace('\n', ' '), Modifier.widthIn(max = 220.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider()
             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; rename() })
             DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; delete() })
         }

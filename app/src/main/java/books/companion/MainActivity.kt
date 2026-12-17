@@ -126,13 +126,17 @@ private fun WriterScreen(vm: Writer) {
     val openSettings = { go("settings") }
     val addKey = { go(if (vm.route == Route.Local) "settings/connections/local" else "settings/connections/openrouter") }
     // One way to send: Connect a model first when nothing is set up, otherwise confirm or send.
-    val trySend = {
-        focus.clearFocus()
-        if (keyMissing && vm.canSend) scope.launch {
+    val askToConnect = {
+        scope.launch {
             val answer = snackbar.showSnackbar("Connect a model first.", actionLabel = "Connect",
                 duration = SnackbarDuration.Long)
             if (answer == SnackbarResult.ActionPerformed) addKey()
-        } else vm.requestSend()
+        }
+        Unit
+    }
+    val trySend = {
+        focus.clearFocus()
+        if (keyMissing && vm.canSend) askToConnect() else vm.requestSend()
     }
     stateHolder.SaveableStateProvider(where.ifEmpty { "chat" }) {
     if (where.isNotEmpty()) Pages(where, vm, documents, go, pop)
@@ -154,7 +158,7 @@ private fun WriterScreen(vm: Writer) {
                         openDrawer = { focus.clearFocus(); scope.launch { drawer.open() } }, go = go)
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         stateHolder.SaveableStateProvider(vm.active.id) {
-                            Conversation(vm, Modifier.fillMaxSize(), retry = { question -> vm.edit(question); trySend() })
+                            Conversation(vm, Modifier.fillMaxSize(), retry = { question -> if (keyMissing) askToConnect() else { vm.edit(question); trySend() } })
                         }
                         val hasProject = documents.project != null
                         val hasDoc = documents.project?.docs?.isNotEmpty() == true
@@ -167,7 +171,12 @@ private fun WriterScreen(vm: Writer) {
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
                     if (vm.currentReply != null) {
-                        TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Writing…", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }
+                        }
                     }
                     key(vm.active.id) { DocBar(vm, documents, openSend = { go("send") }, addDoc = { go("docs/add") }) }
                     key(vm.active.id) { Composer(vm, height, onRecord = {

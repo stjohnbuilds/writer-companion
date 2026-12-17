@@ -193,6 +193,7 @@ internal class Writer(app: Application) : AndroidViewModel(app) {
         running = Request(active.id, route, last)
         partial = words
     }
+    internal fun walkProblem(text: String) { history.lastOrNull()?.let { problems[it.seq] = text } }
     internal fun walkArrived() { running = null; partial = "" }
     fun clearHistory() {
         if (sending || !canSwitch) return

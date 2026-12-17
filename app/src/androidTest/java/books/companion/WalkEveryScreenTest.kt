@@ -117,6 +117,9 @@ class WalkEveryScreenTest {
         }
 
         step("listening") {
+            requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].walkListening("") }
+            rule.waitForIdle()
+            shot("dictation-listening-empty")
             requireNotNull(scenario).onActivity {
                 ViewModelProvider(it)[Writer::class.java].walkListening("The harbour town sits where the river meets the sea and the gulls")
             }
@@ -236,9 +239,11 @@ class WalkEveryScreenTest {
             val long = "The harbour town sits where the river meets the sea, and the first thing a visitor notices is the smell of tar and salt. " +
                 "Fishing boats crowd the quay at dawn, and by noon the market stalls fill every lane. ".repeat(3) +
                 "A lighthouse keeper watches from the north headland, and the old customs house, now a bakery, keeps its original brass scales by the door."
-            listOf("Describe the harbour town in the opening scene." to long,
+            (List(9) { n -> "Earlier question ${n + 1}: where does the next scene take place?" to
+                "Earlier answer ${n + 1}: in the lamplit back room of the customs house." } +
+                listOf("Describe the harbour town in the opening scene." to long,
                 "Give me three names for the lighthouse keeper." to "Edda Marlowe, Tobias Finch, or Ingrid Vale.",
-                "Shorten the second paragraph." to "Fishing boats crowd the quay at dawn; by noon the market fills every lane.").forEach { (q, a) ->
+                "Shorten the second paragraph." to "Fishing boats crowd the quay at dawn; by noon the market fills every lane.")).forEach { (q, a) ->
                 val draft = Draft(id = chat)
                 val turn = db.submit(Exchange(q, "", "test-model", "test-account"), draft)
                 db.complete(chat, turn.seq, a)
@@ -256,6 +261,17 @@ class WalkEveryScreenTest {
             rule.waitForIdle()
             shot("reply-arriving")
             requireNotNull(scenario).onActivity { ViewModelProvider(it)[Writer::class.java].walkArrived() }
+        }
+
+        step("wrong-key") {
+            requireNotNull(scenario).onActivity {
+                ViewModelProvider(it)[Writer::class.java].walkProblem("Check your OpenRouter key in Settings.")
+            }
+            rule.waitForIdle()
+            shot("chat-wrong-key")
+            tap("Try again")
+            Thread.sleep(800)
+            shot("chat-after-try-again")
         }
 
         step("clear-conversation") {
@@ -430,8 +446,11 @@ class WalkEveryScreenTest {
             tap("Send to Doc")
             Thread.sleep(2500)
             docs { walkChapters((1..35).map { Part("t.$it", "Chapter $it") }) }
+            shot("chapter-field-35")
             rule.onNodeWithTag("dropdown:Chapter").performClick()
             shot("chapter-menu-35")
+            runCatching { rule.onNodeWithText("Chapter 35").performScrollTo() }
+            shot("chapter-menu-35-bottom")
         }
 
         step("long-drawer") {
@@ -452,6 +471,9 @@ class WalkEveryScreenTest {
             tap("Save connection")
             Thread.sleep(1500)
             shot("local-saved")
+            tap("Remove connection")
+            shot("local-remove-confirm")
+            tap("Cancel")
         }
 
         step("key-saved") {
