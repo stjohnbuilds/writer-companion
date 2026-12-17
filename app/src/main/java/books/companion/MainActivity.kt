@@ -94,6 +94,18 @@ private fun WriterScreen(vm: Writer) {
     val snackbar = remember { SnackbarHostState() }
     val model = rememberModel()
     // With nothing saved for the chosen model, sending opens the key screen instead of asking to confirm.
+    // Passing problems appear as a snackbar with one action instead of a text button in the layout.
+    val problem = if (vm.failed) "Couldn’t save your message." else vm.message
+    LaunchedEffect(problem, vm.loaded, vm.saving) {
+        if (problem != null) {
+            val action = if (vm.failed || !vm.loaded) "Retry" else "Dismiss"
+            val answer = snackbar.showSnackbar(problem, actionLabel = action, duration = SnackbarDuration.Indefinite)
+            if (answer == SnackbarResult.ActionPerformed) {
+                vm.message = null
+                if (vm.failed) vm.store() else if (!vm.loaded) vm.load()
+            }
+        }
+    }
     val keyMissing = if (vm.route == Route.Local) model.localState == KeyState.Empty else model.hostedState == KeyState.Empty
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -136,16 +148,7 @@ private fun WriterScreen(vm: Writer) {
                                 chooseProject = { if (documents.projects.isEmpty()) go("newproject") else projectMenu = true },
                                 addDoc = { go("docs/add") }, connect = { go("settings/connections") },
                                 modifier = Modifier.fillMaxSize())
-                    }
-                    SnackbarHost(snackbar)
-                    if (vm.failed || vm.message != null) {
-                        TextButton(onClick = {
-                            vm.message = null
-                            if (vm.failed) vm.store() else if (!vm.loaded) vm.load()
-                        }, modifier = Modifier.heightIn(max = 90.dp)) {
-                            Text(if (vm.failed) "Save failed · Retry" else vm.message.orEmpty() +
-                                if (vm.loaded) "  Dismiss" else "  Retry", color = MaterialTheme.colorScheme.error)
-                        }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
                     if (vm.currentReply != null) {
                         TextButton(onClick = vm::stopReply, enabled = !vm.committing) { Text("Stop reply") }

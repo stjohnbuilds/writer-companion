@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, stage 3
+
+Rule is: wording on the connection screens is plain and says what costs money. Connections gives one line per connection with Local under Advanced, and the OpenRouter page says where to get a key and that OpenRouter charges for use. Problems that pass (a failed save, a message that could not load) now show as a snackbar with one action instead of a text button in the layout.
+
 ## 16 December 2026 — Layout pass, stage 2
 
 Rule is: every screen after the chat is a full screen, and the chat follows Material 3. The chat now has a standard top bar, a project drop-down and a model drop-down in the title, a real Settings icon, and three plain steps on an empty chat. The drawer lists New chat first and lets a chat be renamed or deleted (a deleted chat is removed from the phone after a confirmation). The chat database moved to version 4 to hold chat names. Project, Docs and Add a Doc are separate screens, and the main button on each stays above the keyboard.

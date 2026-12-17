@@ -100,7 +100,6 @@ internal class Updates(app: Application) : AndroidViewModel(app) {
             }
         }
         Page("Updates", close) {
-            Text("Installed  ·  ${BuildConfig.VERSION_NAME}")
             when (step) {
                 Step.Checking, Step.Closed -> {
                     Text("Checking for updates…")

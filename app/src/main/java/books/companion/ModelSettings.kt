@@ -77,11 +77,19 @@ internal fun rememberModel(): ModelSettings {
 internal fun ConnectionsPage(vm: Writer, go: (String) -> Unit, back: () -> Unit) {
     val model = rememberModel()
     val local = vm.route == Route.Local
+    val hint = MaterialTheme.typography.bodySmall
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Page("Connections", back, padded = false) {
+        Text("A connection is how the chat reaches a model.", Modifier.padding(16.dp, 8.dp))
         NavigationRow("OpenRouter", if (!local && model.hostedState == KeyState.Saved)
             "Active · " + vm.route.label else model.hostedState.label) { go("settings/connections/openrouter") }
+        Text("Online models. You need your own key from openrouter.ai, and OpenRouter charges for what you use.",
+            Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp), style = hint, color = quiet)
+        Text("Advanced", Modifier.padding(16.dp, 8.dp, 16.dp, 0.dp), style = MaterialTheme.typography.labelLarge, color = quiet)
         NavigationRow("Local", if (local && model.servers.active != null)
             "Active · " + model.servers.active?.name else model.localState.label) { go("settings/connections/local") }
+        Text("A model that runs on your own computer, reached over a private address.",
+            Modifier.padding(16.dp, 0.dp, 16.dp, 16.dp), style = hint, color = quiet)
     }
 }
 
@@ -144,6 +152,7 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             }) { Text("Remove") }
         }
         editing -> {
+            if (!local) Text("Paste your OpenRouter key. You can make one at openrouter.ai. OpenRouter charges for what you use.")
             if (local) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text("Connection name") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())

@@ -159,7 +159,7 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
                 Text("Chapter: " + chosen.path)
                 TextButton(onClick = { authorize(DocJob.Chapters) }) { Text("Change chapter") }
             } else {
-                Text("Loading the Doc’s chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.notice.isEmpty()) Text("Loading the Doc’s chapters…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { authorize(DocJob.Chapters) }) { Text("Try again") }
             }
         }
