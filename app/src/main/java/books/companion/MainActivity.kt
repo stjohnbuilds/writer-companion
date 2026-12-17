@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
             val colors = if (dark) darkColorScheme(
                 primary = Color(0xffeadcf6), onPrimary = Color(0xff302437),
                 surface = Color(0xff171619), onSurface = Color(0xfff5f2f5),
-                surfaceVariant = Color(0xff242326), outlineVariant = Color(0xff454347),
+                surfaceVariant = Color(0xff242326), onSurfaceVariant = Color(0xffd9d2dc), outlineVariant = Color(0xff454347),
                 secondaryContainer = Color(0xff302d33), onSecondaryContainer = Color(0xfff5f2f5)
             ) else lightColorScheme(
                 primary = Color(0xff503657), surface = Color(0xfffffaf4), onSurface = Color(0xff302437),

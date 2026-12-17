@@ -187,6 +187,9 @@ class WalkEveryScreenTest {
             shot("send-page-chapter-menu")
             tap("Chapter 2")
             shot("send-page-chapter-picked")
+            tap("Send")
+            Thread.sleep(2500)
+            shot("send-page-send-failed")
             docs { walkBusy(true) }
             shot("send-page-working")
             docs { walkBusy(false) }
@@ -197,9 +200,43 @@ class WalkEveryScreenTest {
             tap("Cancel")
             docs { walkRemoved() }
             shot("send-page-after-remove")
+            goBack()
+            shot("chat-after-remove")
+            tap("Send to Doc")
             docs { walkSent("A short test line.") }
             tap("Done")
             shot("chat-after-send-same-words")
+            typeMessage("A short test line. And one more sentence.")
+            shot("chat-after-edit-send-available")
+        }
+
+        step("remembered-chapter") {
+            typeMessage("A short test line.")
+            tap("Send to Doc")
+            Thread.sleep(1500)
+            shot("send-page-remembered-chapter")
+            rule.onNodeWithTag("dropdown:Chapter").performClick()
+            shot("send-page-remembered-chapter-menu")
+        }
+
+        step("chat-in-use") {
+            var chat = ""
+            requireNotNull(scenario).onActivity { chat = ViewModelProvider(it)[Writer::class.java].active.id }
+            val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
+            val db = Notebook(app)
+            val long = "The harbour town sits where the river meets the sea, and the first thing a visitor notices is the smell of tar and salt. " +
+                "Fishing boats crowd the quay at dawn, and by noon the market stalls fill every lane. ".repeat(3) +
+                "A lighthouse keeper watches from the north headland, and the old customs house, now a bakery, keeps its original brass scales by the door."
+            listOf("Describe the harbour town in the opening scene." to long,
+                "Give me three names for the lighthouse keeper." to "Edda Marlowe, Tobias Finch, or Ingrid Vale.",
+                "Shorten the second paragraph." to "Fishing boats crowd the quay at dawn; by noon the market fills every lane.").forEach { (q, a) ->
+                val draft = Draft(id = chat)
+                val turn = db.submit(Exchange(q, "", "test-model", "test-account"), draft)
+                db.complete(chat, turn.seq, a)
+            }
+            db.submit(Exchange("What happens when the tide goes out?", "", "test-model", "test-account"), Draft(id = chat))
+            launch()
+            shot("chat-with-messages")
         }
 
         step("long-names") {
@@ -303,6 +340,8 @@ class WalkEveryScreenTest {
                 seed()
                 typeMessage("A short test line.")
                 shot("large-text-chat-doc-bar")
+                back()
+                shot("large-text-chat-doc-bar-keyboard-closed")
                 tap("Send to Doc")
                 Thread.sleep(2500)
                 shot("large-text-send-page-error")
@@ -311,6 +350,28 @@ class WalkEveryScreenTest {
                 shot("large-text-send-page-sent")
             } finally {
                 device.executeShellCommand("settings put system font_scale 1.0")
+            }
+        }
+
+        step("narrow-phone") {
+            try {
+                device.executeShellCommand("wm size 945x2100")
+                launch()
+                rule.onNodeWithContentDescription("Chats").performClick()
+                tap("New chat")
+                shot("narrow-get-started")
+                seed()
+                typeMessage("A short test line.")
+                back()
+                shot("narrow-chat-doc-bar")
+                tap("Send to Doc")
+                Thread.sleep(2500)
+                shot("narrow-send-page-error")
+                docs { walkChapters(listOf(Part("t.1", "Chapter 1"), Part("t.2", "Chapter 2"))) }
+                docs { walkSent("A short test line.") }
+                shot("narrow-send-page-sent")
+            } finally {
+                device.executeShellCommand("wm size reset")
             }
         }
 
@@ -344,10 +405,26 @@ class WalkEveryScreenTest {
             shot("drawer-25-chats")
         }
 
+        step("local-saved") {
+            rule.onNodeWithContentDescription("Settings").performClick()
+            tap("Connect a model")
+            tap("Local")
+            tap("Add connection")
+            type("Connection title", "Home computer")
+            type("Server address", "https://studio.example.ts.net")
+            type("Model ID", "qwen-test")
+            shot("local-ready-to-save")
+            back()
+            tap("Save connection")
+            Thread.sleep(1500)
+            shot("local-saved")
+        }
+
         step("key-saved") {
             rule.onNodeWithContentDescription("Settings").performClick()
             tap("Connect a model")
             tap("OpenRouter")
+            shot("openrouter-key-page")
             type("Your OpenRouter key", "sk-or-v1-" + "0123456789abcdef".repeat(4))
             shot("openrouter-key-typed")
             tap("Save key")
@@ -357,6 +434,9 @@ class WalkEveryScreenTest {
 
         step("after-key") {
             shot("chat-after-key")
+            rule.onNodeWithContentDescription("Chats").performClick()
+            tap("New chat")
+            shot("new-chat-after-key")
             rule.onNodeWithContentDescription("Settings").performClick()
             shot("settings-connected")
             tap("Connect a model")

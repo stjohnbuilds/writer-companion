@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -96,6 +98,16 @@ private fun Working(text: String) {
     Text(text)
 }
 
+// "Try again" that looks tappable: accent colour, underlined, with a refresh icon.
+@Composable
+private fun RetryLink(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
+        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Try again", textDecoration = TextDecoration.Underline)
+    }
+}
+
 // A result or a problem from Google: a problem gets a warning icon and the error colour.
 @Composable
 private fun NoticeLine(state: DocumentAccess) {
@@ -135,10 +147,17 @@ internal fun DocBar(vm: Writer, state: DocumentAccess, openSend: () -> Unit, add
                         onClick = { menu = false; addDoc() })
                 }
             }
-            FilledTonalButton(onClick = { state.abort(""); openSend() },
+            if (state.alreadySent(vm.active.text) && !state.reversible) {
+                Row(Modifier.widthIn(min = 132.dp).height(40.dp), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Sent")
+                }
+            } else FilledTonalButton(modifier = Modifier.widthIn(min = 132.dp), onClick = { state.abort(""); openSend() },
                 enabled = vm.canSwitch && !state.busy && state.doc != null &&
                     (state.reversible || (!vm.busy && vm.active.text.isNotBlank() && !state.alreadySent(vm.active.text)))) {
-                Text(if (state.reversible) "Undo send" else if (state.alreadySent(vm.active.text)) "Sent" else "Send to Doc")
+                Text(if (state.reversible) "Undo send" else "Send to Doc")
             }
         }
     }
@@ -186,19 +205,20 @@ internal fun SendPage(vm: Writer, state: DocumentAccess, close: () -> Unit) {
         } else {
             val failedLoad = state.problem && state.chapterList.isEmpty() && chosen == null
             NoticeLine(state)
-            if (failedLoad) TextButton(onClick = { authorize(DocJob.Chapters) }, contentPadding = PaddingValues(0.dp)) { Text("Try again") }
+            if (failedLoad) RetryLink { authorize(DocJob.Chapters) }
             if (blocked) Text("This build only writes to Docs whose title ends with “$TEST_SUFFIX”.",
                 color = MaterialTheme.colorScheme.error)
             Text("What will be sent", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium) {
-                Text(text, Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(12.dp))
+                Text(text, Modifier.fillMaxWidth().heightIn(max = 150.dp).verticalScroll(rememberScrollState()).padding(12.dp),
+                    color = MaterialTheme.colorScheme.onSurface)
             }
             Text("It goes in a new paragraph at the end of the chapter you choose. The chat model does not see it.",
                 style = MaterialTheme.typography.bodySmall)
             // One chapter field. Until the list is loaded it holds the remembered chapter, and its menu can load the rest.
             val loaded = state.chapterList.isNotEmpty()
-            Dropdown("Chapter", chosen?.path ?: if (failedLoad) "Choose a chapter" else "Loading chapters…",
+            Dropdown("Chapter", chosen?.path ?: if (loaded || failedLoad) "Choose a chapter" else "Loading chapters…",
                 if (loaded) state.chapterList.map { it.path to it.id } else listOfNotNull(chosen?.let { it.path to it.id }),
                 current = chosen?.id,
                 footer = if (loaded) null else "Load the chapter list" to { authorize(DocJob.Chapters) }) { id ->
@@ -292,7 +312,8 @@ internal fun DocsPage(state: DocumentAccess, go: (String) -> Unit, back: () -> U
         AlertDialog(onDismissRequest = { removing = null },
             title = { Text("Remove this Doc?") },
             text = { Text("“" + doc.name + "” leaves this project. The Google Doc itself is not deleted.") },
-            confirmButton = { TextButton(onClick = { state.removeDoc(doc.id); removing = null }) { Text("Remove") } },
+            confirmButton = { TextButton(onClick = { state.removeDoc(doc.id); removing = null }) {
+                Text("Remove", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } })
     }
 }

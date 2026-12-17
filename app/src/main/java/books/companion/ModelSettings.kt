@@ -1,6 +1,10 @@
 package books.companion
 
 import android.app.Application
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -9,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -125,6 +130,7 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
     val state = if (!local) model.hostedState else if (model.profile == null) KeyState.Empty else KeyState.Saved
     val selected = if (local) vm.route == Route.Local && model.servers.activeId == model.target else vm.route != Route.Local
     val keyboard = LocalFocusManager.current
+    val context = LocalContext.current
     var editing by remember { mutableStateOf(state == KeyState.Empty) }
     var removing by remember { mutableStateOf(false) }
     var entry by remember { mutableStateOf("") }
@@ -144,15 +150,12 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
     SecureWhile(editing)
     if (model.error) Text("Couldn’t save this change. Check your settings.", color = MaterialTheme.colorScheme.error)
     when {
-        removing -> {
-            Text(if (selected) "Remove the active connection? Messages stay here. Select another connection before sending." else "Remove this connection from this phone? Messages will stay.")
-            Button(onClick = {
-                if (local) model.update(model.servers.remove(model.target), back)
-                else model.change(false) { remove() }
-            }) { Text("Remove") }
-        }
         editing -> {
-            if (!local) Text("Paste your key. You can make one at openrouter.ai. OpenRouter charges for what you use.")
+            if (!local) {
+                Text("Paste your key. You can make one at openrouter.ai. OpenRouter charges for what you use.")
+                OutlinedAction(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://openrouter.ai/keys"))) },
+                    modifier = Modifier.fillMaxWidth()) { Text("Open openrouter.ai") }
+            }
             if (local) {
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text("Connection title") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -167,7 +170,14 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             OutlinedTextField(entry, { entry = it.trim() },
                 label = { Text(if (!local) "Your OpenRouter key" else if (model.keyed) "Re-enter local key" else "Local key (optional)") },
                 singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                trailingIcon = if (local) null else ({
+                    TextButton(onClick = {
+                        val board = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        board.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                            ?.let { entry = it.trim() }
+                    }) { Text("Paste") }
+                }))
             if (local) {
                 LocalModelField(address, entry, id) { id = it }
                 val base = privateBase(address)
@@ -212,6 +222,15 @@ private fun ConnectionBody(local: Boolean, model: ModelSettings, vm: Writer, bac
             }
         }
     }
+    if (removing) AlertDialog(onDismissRequest = { removing = false },
+        title = { Text(if (local) "Remove this connection?" else "Remove your key?") },
+        text = { Text(if (selected) "This is the active connection. Messages stay here. Connect a model again before sending."
+            else "This removes it from this phone. Messages stay here.") },
+        confirmButton = { TextButton(onClick = {
+            removing = false
+            if (local) model.update(model.servers.remove(model.target), back) else model.change(false, back) { remove() }
+        }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text("Cancel") } })
 }
 
 @Composable

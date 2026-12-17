@@ -1,5 +1,9 @@
 # Development history
 
+## 16 December 2026 — Layout pass, round 5
+
+Rule is: anything that deletes or removes asks in the same kind of dialog, with Cancel and a red Remove. The key page offers Open openrouter.ai and Paste so a first-time user is not stuck without a key. The row of the Doc chip and the send button keeps its width when the button changes to Sent.
+
 ## 16 December 2026 — Layout pass, round 4
 
 Rule is: the biggest button never does the destructive thing. On the saved page Done is the main button and removing the sent text is quiet and asks first. Words already sent to a Doc cannot be sent again until they change or are removed. Outlined buttons carry the accent colour so they do not look switched off.
