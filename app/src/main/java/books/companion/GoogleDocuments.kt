@@ -119,7 +119,8 @@ internal class DocumentAccess(app: Application) : AndroidViewModel(app) {
             prefs.getString("chapter.id.${d.id}",null)?.let { Part(it, prefs.getString("chapter.name.${d.id}","").orEmpty()) }
         }
     }
-    private fun addDoc(inProject: String, added: ProjectDoc, owner: String) {
+    // Also called by the screen walk test to give a project its Docs without Google sign-in.
+    internal fun addDoc(inProject: String, added: ProjectDoc, owner: String) {
         saveProjects(projects.map { if (it.id == inProject) it.withNewDefault(added) else it })
         prefs.edit().putString("owner.project.$inProject",owner).apply()
         refresh()

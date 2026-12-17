@@ -85,7 +85,7 @@ internal fun ConnectionsButton(vm: Writer) {
         }
     }
     Dialog(onDismissRequest = back, properties = DialogProperties(
-        securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false,
+        securePolicy = screenSecurity, usePlatformDefaultWidth = false,
         dismissOnClickOutside = false
     )) {
         Surface(Modifier.imePadding().padding(12.dp).widthIn(max=420.dp).fillMaxWidth(),

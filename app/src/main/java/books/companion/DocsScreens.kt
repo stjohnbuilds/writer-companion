@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -37,7 +38,8 @@ private fun <T> Dropdown(label: String, value: String, options: List<Pair<String
         OutlinedTextField(value = value, onValueChange = {}, readOnly = true, singleLine = true, enabled = enabled,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open && enabled) },
-            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth())
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth()
+                .testTag("dropdown:" + label))
         ExposedDropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
             options.forEach { (text, item) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { onPick(item); open = false })
@@ -69,7 +71,10 @@ private fun rememberAuthorizer(state: DocumentAccess): (DocJob) -> Unit {
     }
 }
 
-private val dialogRules = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn, dismissOnClickOutside = false)
+// Rule is: release builds block screenshots of the app's own screens. Debug builds allow them so the build server can photograph every screen.
+internal val screenSecurity = if (BuildConfig.DEBUG) SecureFlagPolicy.Inherit else SecureFlagPolicy.SecureOn
+
+private val dialogRules = DialogProperties(securePolicy = screenSecurity, dismissOnClickOutside = false)
 
 @Composable
 private fun Working(text: String) {
