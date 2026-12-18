@@ -56,3 +56,12 @@ Rule is: keep the entire agreed scorecard on every requested progress report. In
 Rule is: distinguish the agreed target from a proposed safeguard and never assign a perfect target to major wording differences. The agreed requirement is above 95% sentence retention and 99–100% interception of unmarked wording. Record major discrepancies as a diagnostic. Separate score and remaining verification in plain language. Identify which tests measure a component, which measure delivered text, and what a failure actually did.
 
 Rule is: retain every scoreboard row and column in requested reports. Keep the explanation outside the scoreboard to a few plain lines covering readiness, what still fails, and what action is needed. When only a shorter explanation is requested, do not repeat the scoreboard.
+
+## Fact-check every change
+
+Check command: `./gradlew testDebugUnitTest lintRelease`
+
+Rule is: after the last code change, run the check command above and report what passed and what failed in plain
+words. Never call work done, unchanged or safe from memory or from reading the code; name anything the command
+does not cover as not checked. The signed release build and the on-device checks are separate evidence and are
+reported separately. Why: only a check run after the change is proof.
